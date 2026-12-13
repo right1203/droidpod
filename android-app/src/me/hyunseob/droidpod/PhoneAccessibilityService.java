@@ -1393,7 +1393,10 @@ public class PhoneAccessibilityService extends AccessibilityService {
         DisplayManager manager = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
         Display display = manager == null ? null : manager.getDisplay(Display.DEFAULT_DISPLAY);
         String layout = layoutFingerprint();
-        if (display == null || layout == null || screenshotUi.revision() != revision) {
+        if (screenshotUi.revision() != revision) {
+            throw BridgeException.notSent("screen_changed", "Android reported a UI change during verification. Take a fresh screenshot.");
+        }
+        if (display == null || layout == null) {
             throw BridgeException.notSent("screen_changed", "The screen is changing; take a new screenshot.");
         }
         return display.getRotation() + ":" + root.getPackageName() + ":" + layout + ":r" + revision;
@@ -1481,9 +1484,12 @@ public class PhoneAccessibilityService extends AccessibilityService {
             }
             JSONObject out = outRef.get();
             int[] size = screenSize();
-            if (out == null || size[0] != out.getInt("screen_width") || size[1] != out.getInt("screen_height")
-                    || !before.equals(guardedScreenshotLayout())) {
-                throw BridgeException.notSent("screen_changed", "The screen changed during capture; no image was returned.");
+            if (out == null || size[0] != out.getInt("screen_width") || size[1] != out.getInt("screen_height")) {
+                throw BridgeException.notSent("screen_changed", "Display size changed during capture; no image was returned.");
+            }
+            String mismatch = ScreenshotBinding.layoutMismatch(before, guardedScreenshotLayout());
+            if (mismatch != null) {
+                throw BridgeException.notSent("screen_changed", mismatch + " during capture; no image was returned.");
             }
             ScreenshotBinding shot = new ScreenshotBinding(before, captureStarted, size[0], size[1],
                     out.getInt("image_width"), out.getInt("image_height"));
@@ -1520,9 +1526,11 @@ public class PhoneAccessibilityService extends AccessibilityService {
             ScreenshotBinding shot = null;
             if ("screenshot".equals(p.optString("coord_space", "screen"))) {
                 shot = lastShot;
-                if (shot == null || !shot.matches(p.optString("screenshot_id"), guardedScreenshotLayout(),
-                        SystemClock.elapsedRealtime(), size[0], size[1])) {
-                    throw BridgeException.notSent("screen_changed", "Take a fresh screenshot and pass its screenshot_id.");
+                String mismatch = shot == null ? "No screenshot available"
+                        : shot.mismatch(p.optString("screenshot_id"), guardedScreenshotLayout(),
+                                SystemClock.elapsedRealtime(), size[0], size[1]);
+                if (mismatch != null) {
+                    throw BridgeException.notSent("screen_changed", mismatch + ". Take a fresh screenshot and pass its screenshot_id.");
                 }
                 if (!shot.contains(x, y)) {
                     throw BridgeException.notSent("out_of_bounds", "The point is outside the screenshot.");

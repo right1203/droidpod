@@ -333,7 +333,6 @@ public final class AgentOverlay {
             if (view != null) {
                 if (fresh) view.resetForShow(now);
                 view.setOwner(owner);
-                view.setVisibility(suppressed ? View.INVISIBLE : View.VISIBLE);
                 view.postInvalidateOnAnimation();
             }
         });
@@ -372,8 +371,10 @@ public final class AgentOverlay {
             suppressed = suppress;
             wasAttached[0] = attached;
             if (view != null && attached) {
-                view.setVisibility(suppress ? View.INVISIBLE : View.VISIBLE);
-                if (!suppress) view.postInvalidateOnAnimation();
+                // onDraw() already renders nothing while suppressed. Keep the
+                // actual Window and View visibility unchanged: toggling it makes
+                // Android report the screenshot's own indicator as a screen change.
+                view.invalidate();
             }
         };
         if (Looper.myLooper() == Looper.getMainLooper()) {
