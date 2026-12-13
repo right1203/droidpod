@@ -1419,6 +1419,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         JSONObject out = new JSONObject();
 
         if (!byNode) {
+            int[] size = screenSize();
             int tx = x;
             int ty = y;
             if ("screenshot".equals(p.optString("coord_space", "screen"))) {
@@ -1426,10 +1427,19 @@ public class PhoneAccessibilityService extends AccessibilityService {
                     throw BridgeException.notSent("no_screenshot",
                             "coord_space \"screenshot\" needs a phone_screenshot taken first.");
                 }
+                // A foldable changes the screen between the capture and the tap
+                // (unfolding, folding, the cover screen, or a rotation): the
+                // picture's scale no longer describes this screen, so a point
+                // carried over from it would land somewhere else.
+                if (size[0] != shotScreenW || size[1] != shotScreenH) {
+                    throw BridgeException.notSent("screen_changed",
+                            "The screen is now " + size[0] + "x" + size[1]
+                                    + " but the screenshot was " + shotScreenW + "x" + shotScreenH
+                                    + "; take a new screenshot and use its coordinates.");
+                }
                 tx = (int) Math.round((double) x * shotScreenW / shotImageW);
                 ty = (int) Math.round((double) y * shotScreenH / shotImageH);
             }
-            int[] size = screenSize();
             if (tx < 0 || ty < 0 || tx >= size[0] || ty >= size[1]) {
                 throw BridgeException.notSent("out_of_bounds",
                         "(" + tx + "," + ty + ") is outside the " + size[0] + "x" + size[1] + " screen.");

@@ -8,7 +8,7 @@ import (
 	"log"
 )
 
-const serverVersion = "0.7.1"
+const serverVersion = "0.7.1-fold4.1"
 
 func textResult(id any, text string, isError bool) map[string]any {
 	result := map[string]any{
