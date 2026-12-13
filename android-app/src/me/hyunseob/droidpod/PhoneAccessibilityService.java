@@ -92,6 +92,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             | AccessibilityEvent.TYPE_VIEW_SELECTED;
 
     private volatile long lastUiEventAt;
+    private final ScreenshotUiChanges screenshotUi = new ScreenshotUiChanges();
     private volatile String lastAppPackage = "";
     private volatile AgentOverlay overlay;
 
@@ -115,7 +116,20 @@ public class PhoneAccessibilityService extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent event) {
         if (event == null) return;
         int type = event.getEventType();
-        if ((type & UI_EVENT_MASK) != 0) lastUiEventAt = SystemClock.uptimeMillis();
+        if ((type & UI_EVENT_MASK) != 0) {
+            lastUiEventAt = SystemClock.uptimeMillis();
+            int id = event.getWindowId();
+            String eventPackage = str(event.getPackageName());
+            boolean foreignPackage = !eventPackage.isEmpty() && !getPackageName().equals(eventPackage);
+            boolean windowsChanged = type == AccessibilityEvent.TYPE_WINDOWS_CHANGED;
+            ScreenshotUiChanges.Window identity = id >= 0 && !foreignPackage
+                    ? screenshotEventWindow(id, getPackageName().equals(eventPackage))
+                    : ScreenshotUiChanges.Window.NOT_FOUND;
+            // Mixed removal + other flags are not proof of a presentation-only event
+            // when the source window has already disappeared.
+            boolean onlyRemoved = windowsChanged && event.getWindowChanges() == AccessibilityEvent.WINDOWS_CHANGE_REMOVED;
+            screenshotUi.record(id, identity, onlyRemoved, foreignPackage);
+        }
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && event.getPackageName() != null) {
             lastPackage = event.getPackageName().toString();
         }
@@ -318,6 +332,11 @@ public class PhoneAccessibilityService extends AccessibilityService {
      * the property animation.
      */
     private String layoutSignature() {
+        String fingerprint = layoutFingerprint();
+        return fingerprint == null ? null : fingerprint + ":e" + lastUiEventAt;
+    }
+
+    private String layoutFingerprint() {
         String winSig = windowsSignature();
         if (winSig == null) return null;
         StringBuilder sb = new StringBuilder(winSig);
@@ -345,7 +364,6 @@ public class PhoneAccessibilityService extends AccessibilityService {
             }
             sb.append("r:").append(root.getWindowId()).append(':').append(visited).append(':').append(hash);
         }
-        sb.append(":e").append(lastUiEventAt);
         return sb.toString();
     }
 
@@ -410,6 +428,28 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if (w.getType() != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) return false;
         if (AgentOverlay.WINDOW_TITLE.equals(str(w.getTitle()))) return true;
         return BridgeService.PACKAGE.equals(windowPackage(w));
+    }
+
+    /** Classify only a positively identified instance of our own non-touchable overlay. */
+    private ScreenshotUiChanges.Window screenshotEventWindow(int id, boolean ownEventPackage) {
+        try {
+            List<AccessibilityWindowInfo> ws = getWindows();
+            if (ws != null) for (AccessibilityWindowInfo w : ws) {
+                if (w.getId() != id) continue;
+                if (w.getType() == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY
+                        && AgentOverlay.WINDOW_TITLE.equals(str(w.getTitle()))) {
+                    String owner = windowPackage(w);
+                    if (getPackageName().equals(owner) || (owner == null && ownEventPackage)) {
+                        return ScreenshotUiChanges.Window.OWN_OVERLAY;
+                    }
+                }
+                return ScreenshotUiChanges.Window.OTHER;
+            }
+        } catch (RuntimeException ignored) {
+            // A failed lookup is different from observing the window's removal.
+            return ScreenshotUiChanges.Window.OTHER;
+        }
+        return ScreenshotUiChanges.Window.NOT_FOUND;
     }
 
     private List<AccessibilityWindowInfo> windowsSafe() {
@@ -1333,6 +1373,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
     // Refuse stale observations even when a fold, keyboard or split changes
     // the UI without changing the pixel dimensions.
     private String guardedScreenshotLayout() throws BridgeException {
+        long revision = screenshotUi.revision();
         if (Prefs.isPaused(this)) {
             throw BridgeException.guarded("paused", "DroidPod is paused on the phone.");
         }
@@ -1351,11 +1392,11 @@ public class PhoneAccessibilityService extends AccessibilityService {
         }
         DisplayManager manager = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
         Display display = manager == null ? null : manager.getDisplay(Display.DEFAULT_DISPLAY);
-        String layout = layoutSignature();
-        if (display == null || layout == null) {
+        String layout = layoutFingerprint();
+        if (display == null || layout == null || screenshotUi.revision() != revision) {
             throw BridgeException.notSent("screen_changed", "The screen is changing; take a new screenshot.");
         }
-        return display.getRotation() + ":" + root.getPackageName() + ":" + layout;
+        return display.getRotation() + ":" + root.getPackageName() + ":" + layout + ":r" + revision;
     }
 
     public JSONObject takeScreenshotBase64(int maxWidth, int quality) throws Exception {
@@ -1493,7 +1534,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
                 throw BridgeException.notSent("out_of_bounds",
                         "(" + tx + "," + ty + ") is outside the " + size[0] + "x" + size[1] + " screen.");
             }
-            aimCursor(tx, ty);
+            if (shot == null) aimCursor(tx, ty);
             rejectIfCovered(tx, ty, -1, true);
             if (Prefs.isPaused(this)) {
                 throw BridgeException.guarded("paused", "DroidPod is paused on the phone.");

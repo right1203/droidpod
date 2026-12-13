@@ -13,6 +13,7 @@ public final class Tests {
         MainUiTest.run();
         SensitiveAppsTest.run();
         ScreenshotBindingTest.run();
+        ScreenshotUiChangesTest.run();
         System.out.println(Check.checks + " checks, " + Check.failures + " failed");
         if (Check.failures > 0) System.exit(1);
     }
