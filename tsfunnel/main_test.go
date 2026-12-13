@@ -629,7 +629,8 @@ func TestLoadStatePrunesUnlinkedClients(t *testing.T) {
 		state.Clients[id] = OAuthClient{ClientID: id, ClientName: "Old", RedirectURIs: []string{testRedirect}, CreatedAt: int64(1000 + i)}
 	}
 	state.Clients["client_paired"] = OAuthClient{ClientID: "client_paired", ClientName: "Paired", RedirectURIs: []string{testRedirect}, CreatedAt: 1}
-	state.Tokens["at_live"] = TokenRecord{ClientID: "client_paired", RefreshToken: "rt_live"}
+	deadline := time.Now().Add(time.Hour).UnixMilli()
+	state.Tokens[tokenHash("at_live")] = TokenRecord{ClientID: "client_paired", Scope: scopeRead, ExpiresAt: deadline, RefreshExpiresAt: deadline, SessionExpiresAt: deadline, RefreshHash: tokenHash("rt_live")}
 	raw, _ := json.Marshal(state)
 	if err := os.WriteFile(filepath.Join(dir, "mcp-state.json"), raw, 0600); err != nil {
 		t.Fatal(err)

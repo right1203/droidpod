@@ -16,11 +16,9 @@ import (
 // Token lifetimes.
 const (
 	authCodeTTL    = 5 * time.Minute
-	accessTokenTTL = 30 * 24 * time.Hour
-	// refreshTokenTTL is how long a refresh token that is never used stays
-	// valid. Every refresh hands out a new one, so a client that connects at
-	// least this often never has to pair again.
-	refreshTokenTTL = 90 * 24 * time.Hour
+	accessTokenTTL = 15 * time.Minute
+	// A pairing expires seven days after the first token is issued, even when refreshed.
+	refreshTokenTTL = 7 * 24 * time.Hour
 	// refreshReuseGrace is how long a refresh token keeps working after it
 	// has been exchanged. A client whose answer was lost, or which refreshes
 	// from two processes at once, gets a second chance instead of having to
@@ -44,7 +42,7 @@ const hashPrefix = "sha256:"
 
 // hashStoredSecretsLocked replaces what an earlier version stored in the
 // clear (access tokens as map keys, refresh tokens, client secrets) with
-// hashes. The tokens themselves keep working. The caller holds a.mu.
+// hashes. The caller holds a.mu.
 func (a *App) hashStoredSecretsLocked() {
 	for key, t := range a.state.Tokens {
 		changed := false
@@ -147,22 +145,21 @@ func (a *App) clientAuthProblemLocked(owner, sentID, sentSecret string, secretSe
 // exchanged at now.
 func refreshUsable(t TokenRecord, now time.Time) bool {
 	ms := now.UnixMilli()
-	if t.RefreshHash == "" {
+	if t.RefreshHash == "" || t.SessionExpiresAt <= ms {
 		return false
 	}
 	if t.RefreshRetiredAt > 0 && ms > t.RefreshRetiredAt {
 		return false
 	}
-	return t.RefreshExpiresAt == 0 || ms <= t.RefreshExpiresAt
+	return ms < t.RefreshExpiresAt
 }
 
-// adoptLegacyTokensLocked gives refresh tokens stored before they expired
-// the same lifetime a new one gets, counted from now. The caller holds a.mu.
-func (a *App) adoptLegacyTokensLocked(now time.Time) {
-	for tok, t := range a.state.Tokens {
-		if t.RefreshHash != "" && t.RefreshExpiresAt == 0 {
-			t.RefreshExpiresAt = now.Add(refreshTokenTTL).UnixMilli()
-			a.state.Tokens[tok] = t
+// dropLegacyTokensLocked requires one new consent after upgrading. A token
+// issued under the old policy cannot establish a new seven-day session.
+func (a *App) dropLegacyTokensLocked() {
+	for key, token := range a.state.Tokens {
+		if token.SessionExpiresAt == 0 {
+			delete(a.state.Tokens, key)
 		}
 	}
 }
@@ -174,7 +171,7 @@ func (a *App) purgeTokensLocked(now time.Time) int {
 	ms := now.UnixMilli()
 	dropped := 0
 	for tok, t := range a.state.Tokens {
-		if t.ExpiresAt > 0 && ms > t.ExpiresAt && !refreshUsable(t, now) {
+		if t.SessionExpiresAt <= ms || (t.ExpiresAt <= ms && !refreshUsable(t, now)) {
 			delete(a.state.Tokens, tok)
 			dropped++
 		}
@@ -185,7 +182,11 @@ func (a *App) purgeTokensLocked(now time.Time) int {
 // issueTokensLocked stores a new access and refresh token for a client and
 // keeps that client within maxTokensPerClient. The caller holds a.mu and
 // saves the state.
-func (a *App) issueTokensLocked(clientID, scope string, now time.Time) (access, refresh string) {
+func (a *App) issueTokensLocked(clientID, scope string, now, sessionEnd time.Time) (access, refresh string, lifetime time.Duration) {
+	accessEnd := now.Add(accessTokenTTL)
+	if sessionEnd.Before(accessEnd) {
+		accessEnd = sessionEnd
+	}
 	access = "at_" + randomB64(32)
 	refresh = "rt_" + randomB64(32)
 	key := tokenHash(access)
@@ -193,8 +194,9 @@ func (a *App) issueTokensLocked(clientID, scope string, now time.Time) (access, 
 		ClientID:         clientID,
 		Scope:            scope,
 		RefreshHash:      tokenHash(refresh),
-		ExpiresAt:        now.Add(accessTokenTTL).UnixMilli(),
-		RefreshExpiresAt: now.Add(refreshTokenTTL).UnixMilli(),
+		ExpiresAt:        accessEnd.UnixMilli(),
+		RefreshExpiresAt: sessionEnd.UnixMilli(),
+		SessionExpiresAt: sessionEnd.UnixMilli(),
 	}
 	a.purgeTokensLocked(now)
 
@@ -216,15 +218,15 @@ func (a *App) issueTokensLocked(clientID, scope string, now time.Time) (access, 
 			delete(a.state.Tokens, tok)
 		}
 	}
-	return access, refresh
+	return access, refresh, accessEnd.Sub(now)
 }
 
-func writeTokens(w http.ResponseWriter, access, refresh, scope string) {
+func writeTokens(w http.ResponseWriter, access, refresh, scope string, lifetime time.Duration) {
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, map[string]any{
 		"access_token":  access,
 		"token_type":    "Bearer",
-		"expires_in":    int64(accessTokenTTL / time.Second),
+		"expires_in":    int64(lifetime / time.Second),
 		"refresh_token": refresh,
 		"scope":         scope,
 	})
@@ -299,10 +301,10 @@ func (a *App) exchangeCode(w http.ResponseWriter, r *http.Request, form url.Valu
 		oauthError(w, http.StatusBadRequest, "invalid_grant", "PKCE verification failed")
 		return
 	}
-	access, refresh := a.issueTokensLocked(rec.ClientID, rec.Scope, now)
+	access, refresh, lifetime := a.issueTokensLocked(rec.ClientID, rec.Scope, now, now.Add(refreshTokenTTL))
 	_ = a.saveStateLocked()
 	log.Printf("[OAuth] Issued token for client=%s", rec.ClientID)
-	writeTokens(w, access, refresh, rec.Scope)
+	writeTokens(w, access, refresh, rec.Scope, lifetime)
 }
 
 // exchangeRefresh trades a refresh token for a new access token and a new
@@ -349,7 +351,7 @@ func (a *App) exchangeRefresh(w http.ResponseWriter, r *http.Request, form url.V
 			a.state.Tokens[tok] = t
 		}
 	}
-	access, refresh := a.issueTokensLocked(matched.ClientID, matched.Scope, now)
+	access, refresh, lifetime := a.issueTokensLocked(matched.ClientID, matched.Scope, now, time.UnixMilli(matched.SessionExpiresAt))
 	_ = a.saveStateLocked()
-	writeTokens(w, access, refresh, matched.Scope)
+	writeTokens(w, access, refresh, matched.Scope, lifetime)
 }

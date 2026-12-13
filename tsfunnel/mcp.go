@@ -8,7 +8,7 @@ import (
 	"log"
 )
 
-const serverVersion = "0.7.1-fold4.1"
+const serverVersion = "0.7.1-fold4.2"
 
 func textResult(id any, text string, isError bool) map[string]any {
 	result := map[string]any{
@@ -161,8 +161,13 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) map[string]any 
 				ScreenHeight int    `json:"screen_height"`
 				ImageWidth   int    `json:"image_width"`
 				ImageHeight  int    `json:"image_height"`
+				ID           string `json:"screenshot_id"`
 			}
 			if err := json.Unmarshal(res, &shot); err == nil && shot.Base64 != "" {
+				if shot.ID == "" {
+					return errorResult(id, false, &phoneError{outcomeNotSent, "screen_changed",
+						"The app did not verify the captured screen; take a new screenshot."})
+				}
 				if shot.MimeType == "" {
 					shot.MimeType = "image/jpeg"
 				}
@@ -171,7 +176,8 @@ func (a *App) handleRPC(ctx context.Context, msg map[string]any) map[string]any 
 					"screen_height": shot.ScreenHeight,
 					"image_width":   shot.ImageWidth,
 					"image_height":  shot.ImageHeight,
-					"note":          "phone_click x/y are screen pixels; pass coord_space:\"screenshot\" to use image pixels.",
+					"screenshot_id": shot.ID,
+					"note":          "For image pixels, pass coord_space:\"screenshot\" and this screenshot_id to phone_click.",
 				})
 				return map[string]any{
 					"jsonrpc": "2.0",

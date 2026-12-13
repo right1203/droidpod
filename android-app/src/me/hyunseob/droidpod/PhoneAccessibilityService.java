@@ -304,7 +304,8 @@ public class PhoneAccessibilityService extends AccessibilityService {
                     && (b.left < 0 || b.top < 0 || b.right > size[0] || b.bottom > size[1])) {
                 return null;
             }
-            sb.append(w.getId()).append(':').append(b.flattenToString()).append(';');
+            sb.append(w.getId()).append(':').append(b.flattenToString())
+                    .append(':').append(w.isActive()).append(':').append(w.isFocused()).append(';');
         }
         return sb.toString();
     }
@@ -1303,7 +1304,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
     // ---------------------------------------------------------------- screenshot
 
-    private volatile int shotScreenW, shotScreenH, shotImageW, shotImageH;
+    private volatile ScreenshotBinding lastShot;
 
     /** One screenshot is encoded at a time, off the main thread. */
     private static final Executor SHOT_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
@@ -1311,6 +1312,34 @@ public class PhoneAccessibilityService extends AccessibilityService {
         t.setDaemon(true);
         return t;
     });
+
+    // Refuse stale observations even when a fold, keyboard or split changes
+    // the UI without changing the pixel dimensions.
+    private String guardedScreenshotLayout() throws BridgeException {
+        if (Prefs.isPaused(this)) {
+            throw BridgeException.guarded("paused", "DroidPod is paused on the phone.");
+        }
+        guardInput(false);
+        guardScreen(true);
+        guardPixels();
+        List<AccessibilityWindowInfo> windows = windowsSafe();
+        AccessibilityNodeInfo root = getActiveRoot();
+        if (windows.isEmpty() || root == null || root.getPackageName() == null) {
+            throw BridgeException.notSent("screen_changed", "Cannot verify the active screenshot window.");
+        }
+        for (AccessibilityWindowInfo window : windows) {
+            if (window.getType() == AccessibilityWindowInfo.TYPE_APPLICATION && windowPackage(window) == null) {
+                throw BridgeException.notSent("screen_changed", "Cannot verify an application window.");
+            }
+        }
+        DisplayManager manager = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
+        Display display = manager == null ? null : manager.getDisplay(Display.DEFAULT_DISPLAY);
+        String layout = layoutSignature();
+        if (display == null || layout == null) {
+            throw BridgeException.notSent("screen_changed", "The screen is changing; take a new screenshot.");
+        }
+        return display.getRotation() + ":" + root.getPackageName() + ":" + layout;
+    }
 
     public JSONObject takeScreenshotBase64(int maxWidth, int quality) throws Exception {
         if (Build.VERSION.SDK_INT < 30) {
@@ -1326,6 +1355,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         AgentOverlay ov = overlay;
         if (ov != null) ov.suppressForScreenshot(true);
         try {
+            final String before = guardedScreenshotLayout();
             // Copying, scaling and compressing a full-screen bitmap takes long
             // enough to stall the main thread, which also delivers this
             // service's accessibility events; the callback runs elsewhere.
@@ -1368,10 +1398,6 @@ public class PhoneAccessibilityService extends AccessibilityService {
                         obj.put("screen_height", origH);
                         obj.put("image_width", imgW);
                         obj.put("image_height", imgH);
-                        shotScreenW = origW;
-                        shotScreenH = origH;
-                        shotImageW = imgW;
-                        shotImageH = imgH;
                         outRef.set(obj);
                     } catch (Exception e) {
                         errRef.set(e.getMessage() != null ? e.getMessage() : e.toString());
@@ -1391,13 +1417,23 @@ public class PhoneAccessibilityService extends AccessibilityService {
             if (!latch.await(10, TimeUnit.SECONDS)) {
                 throw BridgeException.failed("screenshot_timeout", "takeScreenshot timed out");
             }
+            if (errRef.get() != null) {
+                throw BridgeException.failed("screenshot_failed", errRef.get());
+            }
+            JSONObject out = outRef.get();
+            int[] size = screenSize();
+            if (out == null || size[0] != out.getInt("screen_width") || size[1] != out.getInt("screen_height")
+                    || !before.equals(guardedScreenshotLayout())) {
+                throw BridgeException.notSent("screen_changed", "The screen changed during capture; no image was returned.");
+            }
+            ScreenshotBinding shot = new ScreenshotBinding(before, now(), size[0], size[1],
+                    out.getInt("image_width"), out.getInt("image_height"));
+            out.put("screenshot_id", shot.id);
+            lastShot = shot;
+            return out;
         } finally {
             if (ov != null) ov.suppressForScreenshot(false);
         }
-        if (errRef.get() != null) {
-            throw BridgeException.failed("screenshot_failed", errRef.get());
-        }
-        return outRef.get();
     }
 
     // ---------------------------------------------------------------- click
@@ -1422,23 +1458,18 @@ public class PhoneAccessibilityService extends AccessibilityService {
             int[] size = screenSize();
             int tx = x;
             int ty = y;
+            ScreenshotBinding shot = null;
             if ("screenshot".equals(p.optString("coord_space", "screen"))) {
-                if (shotImageW <= 0 || shotImageH <= 0) {
-                    throw BridgeException.notSent("no_screenshot",
-                            "coord_space \"screenshot\" needs a phone_screenshot taken first.");
+                shot = lastShot;
+                if (shot == null || !shot.matches(p.optString("screenshot_id"), guardedScreenshotLayout(),
+                        now(), size[0], size[1])) {
+                    throw BridgeException.notSent("screen_changed", "Take a fresh screenshot and pass its screenshot_id.");
                 }
-                // A foldable changes the screen between the capture and the tap
-                // (unfolding, folding, the cover screen, or a rotation): the
-                // picture's scale no longer describes this screen, so a point
-                // carried over from it would land somewhere else.
-                if (size[0] != shotScreenW || size[1] != shotScreenH) {
-                    throw BridgeException.notSent("screen_changed",
-                            "The screen is now " + size[0] + "x" + size[1]
-                                    + " but the screenshot was " + shotScreenW + "x" + shotScreenH
-                                    + "; take a new screenshot and use its coordinates.");
+                if (!shot.contains(x, y)) {
+                    throw BridgeException.notSent("out_of_bounds", "The point is outside the screenshot.");
                 }
-                tx = (int) Math.round((double) x * shotScreenW / shotImageW);
-                ty = (int) Math.round((double) y * shotScreenH / shotImageH);
+                tx = shot.screenX(x);
+                ty = shot.screenY(y);
             }
             if (tx < 0 || ty < 0 || tx >= size[0] || ty >= size[1]) {
                 throw BridgeException.notSent("out_of_bounds",
@@ -1446,6 +1477,17 @@ public class PhoneAccessibilityService extends AccessibilityService {
             }
             aimCursor(tx, ty);
             rejectIfCovered(tx, ty, -1, true);
+            if (Prefs.isPaused(this)) {
+                throw BridgeException.guarded("paused", "DroidPod is paused on the phone.");
+            }
+            guardInput(false);
+            guardScreen(true);
+            int[] latest = screenSize();
+            if (size[0] != latest[0] || size[1] != latest[1] || (shot != null &&
+                    (lastShot != shot || !shot.matches(p.optString("screenshot_id"), guardedScreenshotLayout(),
+                            now(), latest[0], latest[1])))) {
+                throw BridgeException.notSent("screen_changed", "The screen changed before input; take a fresh screenshot.");
+            }
             cursorPress(tx, ty, longClick ? LONG_PRESS_MS : TAP_MS);
             long at = now();
             requireCompleted(tap(tx, ty, longClick));

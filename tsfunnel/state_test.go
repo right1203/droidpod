@@ -70,8 +70,7 @@ func TestStateFileHoldsNoUsableSecrets(t *testing.T) {
 	}
 }
 
-// A state file from before hashing is rewritten on load, and everything in
-// it keeps working.
+// A state file from before hashing is rewritten, with old tokens removed.
 func TestLegacyStateFileIsHashedOnLoad(t *testing.T) {
 	dir := t.TempDir()
 	legacy := `{
@@ -93,19 +92,11 @@ func TestLegacyStateFileIsHashedOnLoad(t *testing.T) {
 			t.Errorf("%q is still in the state file after loading", plain)
 		}
 	}
-	if got := mcpStatus(t, srv, "at_plain"); got != http.StatusOK {
-		t.Fatalf("legacy access token: status %d", got)
+	if got := mcpStatus(t, srv, "at_plain"); got != http.StatusUnauthorized {
+		t.Fatalf("legacy access token: status %d, want 401", got)
 	}
-	// The older client was never asked for its secret, so it may leave it
-	// out; a wrong one is refused and the right one accepted.
-	if status, _ := exchange(t, srv, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {"rt_plain"}, "client_secret": {"wrong"}}); status != http.StatusUnauthorized {
-		t.Fatalf("legacy client, wrong secret: status %d, want 401", status)
-	}
-	if status, _ := exchange(t, srv, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {"rt_plain"}, "client_secret": {"s3cret-value"}}); status != http.StatusOK {
-		t.Fatalf("legacy client, right secret: status %d", status)
-	}
-	if status, _ := exchange(t, srv, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {"rt_plain"}}); status != http.StatusOK {
-		t.Fatalf("legacy client, no secret (inside the reuse grace): status %d", status)
+	if status, _, _ := refreshWith(t, srv, "rt_plain"); status != http.StatusBadRequest {
+		t.Fatalf("legacy refresh token: status %d, want 400", status)
 	}
 }
 

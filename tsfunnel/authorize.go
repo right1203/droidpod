@@ -442,6 +442,10 @@ func (a *App) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 	// What is shown, approved and stored is the scope DroidPod enforces, not
 	// the raw request.
 	d.Scope = normalizeScope(d.Scope)
+	if d.Scope == "" || len(r.Form["scope"]) > 1 {
+		renderConsent(w, http.StatusBadRequest, consentData{Fatal: true, Error: "This client requested an unsupported OAuth scope."})
+		return
+	}
 
 	// The client and its redirect target are checked before anything else:
 	// until they are known-good, errors must not be sent to redirect_uri.

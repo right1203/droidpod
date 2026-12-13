@@ -21,7 +21,7 @@ Run one input at a time. Read the verdict and the settled tree returned by each 
 1. Prefer a unique label or resource ID. For repeated labels, inspect the surrounding row and click its current `node_id`. On `ambiguous_selector`, use the candidates to disambiguate. On `stale_node`, locate the target again in the fresh tree.
 2. For a delayed transition, use `phone_wait` with the expected `text`, `text_gone` or `package`. Check for a dialog or unexpected foreground app before continuing after a timeout.
 3. For an off-screen item, use `phone_scroll` with `{"direction":"down","until_text":"Network & internet"}`, substituting the visible label in the phone's language. Check `found` and the matched row before tapping. A spent scroll budget does not prove the list ended.
-4. For a canvas or an image missing from the tree, use `phone_screenshot`. Pass image pixels to `phone_click` with `coord_space:"screenshot"` only while the screen is unchanged. If an overlay obscures the target, wait for it to clear and inspect again.
+4. For a canvas or an image missing from the tree, use `phone_screenshot`. Pass image pixels to `phone_click` with `coord_space:"screenshot"` and the `screenshot_id` returned with that image. If it is stale, request a new screenshot. If an overlay obscures the target, wait for it to clear and inspect again.
 
 ### Example — search an app
 

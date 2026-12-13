@@ -16,7 +16,8 @@ final class SensitiveAppsTest {
                 "kr.co.gopax", "com.naverfin.payapp", "com.nhnent.payapp",
                 "com.kftc.bankpay.android", "kr.co.samsungcard.mpocket", "net.ib.android.smcard",
                 "com.hyundaicard.appcard", "com.lcacApp", "com.hanaskcard.paycla",
-                "kvp.jjy.MispAndroid320", "com.wooriwm.txsmart",
+                "kvp.jjy.MispAndroid320", "com.wooriwm.txsmart", "com.wooriwm.mugsmart",
+                "com.nonghyup.nhallonebank",
                 // Identity and government
                 "com.sktelecom.tauth", "com.kt.ktauth", "com.lguplus.smartotp",
                 "com.samsung.android.samsungpass", "kr.go.mobileid", "kr.go.minwon.m"}) {

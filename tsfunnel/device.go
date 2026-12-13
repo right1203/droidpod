@@ -51,16 +51,10 @@ func (a *App) handleDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, secret, sent := clientCredentials(r, form)
-	scope := scopeRead
-	for _, s := range strings.Fields(form.Get("scope")) {
-		switch s {
-		case scopeRead:
-		case scopeControl:
-			scope = scopeFull
-		default:
-			oauthError(w, 400, "invalid_scope", "")
-			return
-		}
+	scope := normalizeScope(form.Get("scope"))
+	if scope == "" {
+		oauthError(w, 400, "invalid_scope", "")
+		return
 	}
 	a.mu.Lock()
 	if a.isPaused() {
@@ -222,10 +216,10 @@ func (a *App) exchangeDevice(w http.ResponseWriter, r *http.Request, form url.Va
 		problem = "authorization_pending"
 	default:
 		delete(a.devices, key)
-		access, refresh := a.issueTokensLocked(id, grant.scope, now)
+		access, refresh, lifetime := a.issueTokensLocked(id, grant.scope, now, now.Add(refreshTokenTTL))
 		_ = a.saveStateLocked()
 		a.mu.Unlock()
-		writeTokens(w, access, refresh, grant.scope)
+		writeTokens(w, access, refresh, grant.scope, lifetime)
 		return
 	}
 	a.mu.Unlock()

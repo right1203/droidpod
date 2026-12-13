@@ -35,8 +35,8 @@ func TestScreenLeaseControlBlocksOtherClientAndExpires(t *testing.T) {
 		return map[string]any{"outcome": "sent"}
 	})
 
-	ctxA := withCaller(context.Background(), rpcCaller{ClientID: "client_a", ClientName: "Bot A"})
-	ctxB := withCaller(context.Background(), rpcCaller{ClientID: "client_b", ClientName: "Bot B"})
+	ctxA := withCaller(context.Background(), rpcCaller{ClientID: "client_a", ClientName: "Bot A", Scope: scopeFull})
+	ctxB := withCaller(context.Background(), rpcCaller{ClientID: "client_b", ClientName: "Bot B", Scope: scopeFull})
 
 	// Bot A acquires the 30s control lease.
 	_, isErr := callTool(t, app, ctxA, "phone_click", map[string]any{"text": "OK"})
@@ -147,8 +147,8 @@ func TestScreenLeaseReadShortHoldAndPromotion(t *testing.T) {
 	app, clock := newLeasedBridgeApp(t, func(req bridgeRequest) any {
 		return map[string]any{"outcome": "sent"}
 	})
-	ctxA := withCaller(context.Background(), rpcCaller{ClientID: "client_a", ClientName: "Reader"})
-	ctxB := withCaller(context.Background(), rpcCaller{ClientID: "client_b", ClientName: "Driver"})
+	ctxA := withCaller(context.Background(), rpcCaller{ClientID: "client_a", ClientName: "Reader", Scope: scopeRead})
+	ctxB := withCaller(context.Background(), rpcCaller{ClientID: "client_b", ClientName: "Driver", Scope: scopeFull})
 
 	// A read-only start holds the screen for 10s so node_ids stay intact for a follow-up.
 	if text, isErr := callTool(t, app, ctxA, "phone_get_tree", nil); isErr {
@@ -214,8 +214,8 @@ func TestScreenLeaseInFlightDoesNotExpire(t *testing.T) {
 		clockMu.Unlock()
 	}
 
-	ctxA := withCaller(context.Background(), rpcCaller{ClientID: "client_a", ClientName: "Bot A"})
-	ctxB := withCaller(context.Background(), rpcCaller{ClientID: "client_b", ClientName: "Bot B"})
+	ctxA := withCaller(context.Background(), rpcCaller{ClientID: "client_a", ClientName: "Bot A", Scope: scopeFull})
+	ctxB := withCaller(context.Background(), rpcCaller{ClientID: "client_b", ClientName: "Bot B", Scope: scopeFull})
 
 	done := make(chan bool, 1)
 	go func() {
@@ -264,7 +264,7 @@ func TestRevokeAllClearsScreenLease(t *testing.T) {
 	app, _ := newLeasedBridgeApp(t, func(req bridgeRequest) any {
 		return map[string]any{"outcome": "sent"}
 	})
-	ctxA := withCaller(context.Background(), rpcCaller{ClientID: "client_a", ClientName: "Bot A"})
+	ctxA := withCaller(context.Background(), rpcCaller{ClientID: "client_a", ClientName: "Bot A", Scope: scopeFull})
 	if _, isErr := callTool(t, app, ctxA, "phone_open_app", map[string]any{"app": "Chrome"}); isErr {
 		t.Fatal("Bot A open_app failed")
 	}
@@ -433,7 +433,7 @@ func TestScreenLeaseForwardsCallerMetaToBridge(t *testing.T) {
 		seen = append(seen, req)
 		return map[string]any{"outcome": "sent"}
 	})
-	ctxA := withCaller(context.Background(), rpcCaller{ClientID: "client_a", ClientName: "Muse"})
+	ctxA := withCaller(context.Background(), rpcCaller{ClientID: "client_a", ClientName: "Muse", Scope: scopeFull})
 	callTool(t, app, ctxA, "phone_get_tree", nil)
 	callTool(t, app, ctxA, "phone_click", map[string]any{"text": "OK"})
 	callTool(t, app, ctxA, "phone_get_tree", nil)

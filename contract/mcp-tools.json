@@ -37,7 +37,7 @@
         "name": "phone_get_tree"
       },
       {
-        "description": "Visual fallback: a JPEG of the screen, for when the tree is empty or not enough (canvas, WebView, images). To click a point seen in the image, pass its image pixel to phone_click with coord_space:\"screenshot\".",
+        "description": "Visual fallback: a JPEG of the screen, for when the tree is empty or not enough (canvas, WebView, images). To click a point seen in the image, pass its image pixel to phone_click with coord_space:\"screenshot\" and the returned screenshot_id.",
         "inputSchema": {
           "properties": {
             "max_width": {
@@ -58,7 +58,7 @@
         "inputSchema": {
           "properties": {
             "coord_space": {
-              "description": "What x/y are measured in: screen pixels (default) or pixels of the last phone_screenshot image.",
+              "description": "What x/y are measured in: screen pixels (default) or pixels of the last phone_screenshot image (requires screenshot_id).",
               "enum": [
                 "screen",
                 "screenshot"
@@ -79,6 +79,10 @@
             "return_tree": {
               "description": "Default true: wait for the screen to settle and return the fresh tree. false returns immediately without one.",
               "type": "boolean"
+            },
+            "screenshot_id": {
+              "description": "Required for coord_space screenshot. Use the id returned with that exact recent image.",
+              "type": "string"
             },
             "text": {
               "description": "Visible text or content description. Can be combined with res_id.",

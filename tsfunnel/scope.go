@@ -12,32 +12,28 @@ const (
 	scopeFull    = scopeRead + " " + scopeControl
 )
 
-// normalizeScope turns a requested scope into what DroidPod will grant and
-// show on the consent page. Values it does not know are dropped. A request
-// that names neither scope gets full access, which is what a client that
-// sends no scope has always been given.
+// normalizeScope defaults to read-only. offline_access is supported as a
+// client hint for refresh; it does not grant any phone capability.
 func normalizeScope(raw string) string {
-	read, control := false, false
+	control := false
 	for _, s := range strings.Fields(raw) {
 		switch s {
-		case scopeRead:
-			read = true
+		case scopeRead, "offline_access":
 		case scopeControl:
 			control = true
+		default:
+			return ""
 		}
 	}
-	if control || !read {
+	if control {
 		return scopeFull
 	}
 	return scopeRead
 }
 
-// scopeAllowsControl reports whether a token with this stored scope may use
-// the tools that change something. Tokens issued before scopes were enforced
-// carry whatever the client asked for, so the stored value is normalized the
-// same way a new request is.
+// Only an explicitly issued, canonical control scope grants control.
 func scopeAllowsControl(stored string) bool {
-	return normalizeScope(stored) == scopeFull
+	return stored == scopeFull
 }
 
 // scopeSummary says in plain words what a scope lets a client do, for the

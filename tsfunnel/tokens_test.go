@@ -76,26 +76,31 @@ func TestRefreshTokenRotates(t *testing.T) {
 func TestTokensExpireOnTheAppClock(t *testing.T) {
 	app, clock, srv := newTestApp(t)
 	clientID := registerClient(t, srv, testRedirect)
+	pairedAt := clock.t
 	access, refresh := issueToken(t, srv, clientID)
 
 	clock.t = clock.t.Add(accessTokenTTL + time.Minute)
 	if got := mcpStatus(t, srv, access); got != http.StatusUnauthorized {
 		t.Fatalf("access token past its lifetime: status %d, want 401", got)
 	}
-	// The refresh token outlives it, and each refresh starts a new 90 days.
+	// The refresh token outlives the first access token, not the absolute session.
 	status, access2, refresh2 := refreshWith(t, srv, refresh)
 	if status != http.StatusOK || mcpStatus(t, srv, access2) != http.StatusOK {
 		t.Fatalf("refresh after the access token expired: status %d", status)
 	}
-	clock.t = clock.t.Add(refreshTokenTTL - time.Hour)
-	status, _, refresh3 := refreshWith(t, srv, refresh2)
-	if status != http.StatusOK {
-		t.Fatalf("refresh just inside the refresh lifetime: status %d", status)
+	clock.t = pairedAt.Add(refreshTokenTTL - time.Minute)
+	status, out := exchange(t, srv, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refresh2}})
+	lastAccess, _ := out["access_token"].(string)
+	lastRefresh, _ := out["refresh_token"].(string)
+	if status != http.StatusOK || out["expires_in"] != float64(60) || mcpStatus(t, srv, lastAccess) != http.StatusOK {
+		t.Fatalf("refresh near the session deadline: %d, %v", status, out["expires_in"])
 	}
-	// Left alone for longer than that, it is gone, and so is its record.
-	clock.t = clock.t.Add(refreshTokenTTL + time.Hour)
-	if status, _, _ := refreshWith(t, srv, refresh3); status != http.StatusBadRequest {
-		t.Fatalf("refresh token unused past its lifetime: status %d, want 400", status)
+	clock.t = pairedAt.Add(refreshTokenTTL)
+	if got := mcpStatus(t, srv, lastAccess); got != http.StatusUnauthorized {
+		t.Fatalf("access at the absolute deadline: status %d, want 401", got)
+	}
+	if status, _, _ := refreshWith(t, srv, lastRefresh); status != http.StatusBadRequest {
+		t.Fatalf("refresh at the absolute deadline: status %d, want 400", status)
 	}
 	app.mu.Lock()
 	app.purgeTokensLocked(app.now())
@@ -109,26 +114,17 @@ func TestTokensExpireOnTheAppClock(t *testing.T) {
 	}
 }
 
-// Tokens written by a version that never rotated or expired refresh tokens
-// keep working after the upgrade, and are brought under the new rules the
-// first time they are used.
-func TestLegacyTokensKeepWorkingAfterUpgrade(t *testing.T) {
+// Changing the consent policy invalidates already issued, long-lived tokens.
+func TestLegacyTokensRequireNewConsent(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Now()
-	legacy := map[string]any{
-		"clients": map[string]any{
-			"client_old": map[string]any{
-				"client_id": "client_old", "client_name": "Old Client",
-				"redirect_uris": []string{testRedirect}, "created_at": now.Unix(),
-			},
-		},
-		"tokens": map[string]any{
-			// Two access tokens that share one refresh token, as the old
-			// refresh left them, and one whose access token has expired.
-			"at_first":   map[string]any{"client_id": "client_old", "scope": "phone:read phone:control", "refresh_token": "rt_shared", "expires_at": now.Add(time.Hour).UnixMilli()},
-			"at_second":  map[string]any{"client_id": "client_old", "scope": "phone:read phone:control", "refresh_token": "rt_shared", "expires_at": now.Add(48 * time.Hour).UnixMilli()},
-			"at_expired": map[string]any{"client_id": "client_old", "scope": "phone:read phone:control", "refresh_token": "rt_other", "expires_at": now.Add(-time.Hour).UnixMilli()},
-		},
+	legacy := PersistedState{
+		Clients: map[string]OAuthClient{"client_old": {ClientID: "client_old", RedirectURIs: []string{testRedirect}}},
+		Tokens: map[string]TokenRecord{tokenHash("at_old"): {
+			ClientID: "client_old", Scope: scopeFull, RefreshHash: tokenHash("rt_old"),
+			ExpiresAt:        now.Add(30 * 24 * time.Hour).UnixMilli(),
+			RefreshExpiresAt: now.Add(90 * 24 * time.Hour).UnixMilli(),
+		}},
 	}
 	raw, _ := json.Marshal(legacy)
 	if err := os.WriteFile(filepath.Join(dir, "mcp-state.json"), raw, 0600); err != nil {
@@ -137,38 +133,11 @@ func TestLegacyTokensKeepWorkingAfterUpgrade(t *testing.T) {
 	app := newApp(dir, "http://127.0.0.1:1/rpc", "secret")
 	srv := httptest.NewServer(app)
 	t.Cleanup(srv.Close)
-
-	if len(app.state.Tokens) != 3 {
-		t.Fatalf("%d of 3 legacy records survived loading", len(app.state.Tokens))
+	if len(app.state.Tokens) != 0 || mcpStatus(t, srv, "at_old") != http.StatusUnauthorized {
+		t.Fatal("an old access token survived the policy change")
 	}
-	for tok, rec := range app.state.Tokens {
-		if rec.RefreshExpiresAt == 0 {
-			t.Errorf("%s: no refresh expiry after loading", tok)
-		}
-	}
-	if mcpStatus(t, srv, "at_first") != http.StatusOK || mcpStatus(t, srv, "at_second") != http.StatusOK {
-		t.Fatal("legacy access tokens stopped working")
-	}
-	if mcpStatus(t, srv, "at_expired") != http.StatusUnauthorized {
-		t.Fatal("an expired legacy access token works")
-	}
-	// The refresh token of the expired record still gets the client back in.
-	if status, access, _ := refreshWith(t, srv, "rt_other"); status != http.StatusOK || mcpStatus(t, srv, access) != http.StatusOK {
-		t.Fatalf("legacy refresh token behind an expired access token: status %d", status)
-	}
-	status, access, refresh := refreshWith(t, srv, "rt_shared")
-	if status != http.StatusOK || refresh == "rt_shared" || mcpStatus(t, srv, access) != http.StatusOK {
-		t.Fatalf("legacy refresh: status %d, refresh %q", status, refresh)
-	}
-	app.mu.Lock()
-	for _, tok := range []string{"at_first", "at_second"} {
-		if app.state.Tokens[tokenHash(tok)].RefreshRetiredAt == 0 {
-			t.Errorf("%s still carries a live copy of the exchanged refresh token", tok)
-		}
-	}
-	app.mu.Unlock()
-	if mcpStatus(t, srv, "at_first") != http.StatusOK {
-		t.Fatal("a legacy access token was cut off by the refresh")
+	if status, _, _ := refreshWith(t, srv, "rt_old"); status != http.StatusBadRequest {
+		t.Fatalf("old refresh token returned %d, want 400", status)
 	}
 }
 

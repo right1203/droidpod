@@ -12,15 +12,15 @@ import (
 
 func TestNormalizeScope(t *testing.T) {
 	cases := map[string]string{
-		"":                             scopeFull,
+		"":                             scopeRead,
 		"phone:read phone:control":     scopeFull,
 		"phone:control":                scopeFull,
 		"phone:control phone:read":     scopeFull,
 		"phone:read":                   scopeRead,
 		"  phone:read  ":               scopeRead,
 		"phone:read offline_access":    scopeRead,
-		"openid profile":               scopeFull,
-		"phone:read <b>phone:root</b>": scopeRead,
+		"openid profile":               "",
+		"phone:read <b>phone:root</b>": "",
 	}
 	for raw, want := range cases {
 		if got := normalizeScope(raw); got != want {
@@ -30,9 +30,9 @@ func TestNormalizeScope(t *testing.T) {
 	if scopeAllowsControl(scopeRead) {
 		t.Error("a read-only scope allows control")
 	}
-	for _, stored := range []string{"", scopeFull, scopeControl, "something-else"} {
-		if !scopeAllowsControl(stored) {
-			t.Errorf("stored scope %q lost control; only an explicit read-only grant may", stored)
+	for _, stored := range []string{"", scopeRead, scopeControl, "something-else"} {
+		if scopeAllowsControl(stored) {
+			t.Errorf("stored scope %q gained control without a canonical grant", stored)
 		}
 	}
 }
@@ -164,7 +164,7 @@ func TestScopeIsGrantedShownAndKept(t *testing.T) {
 		return resp.StatusCode, payload
 	}
 
-	access, refresh, granted := issue("phone:read unknown:thing")
+	access, refresh, granted := issue("phone:read offline_access")
 	if granted != scopeRead {
 		t.Fatalf("granted scope = %q, want %q", granted, scopeRead)
 	}
@@ -182,17 +182,25 @@ func TestScopeIsGrantedShownAndKept(t *testing.T) {
 		t.Fatalf("refreshed read-only token gained control: %v", out)
 	}
 
-	// No scope at all, and the scope every current client sends, both keep
-	// full access. The bridge is not running in this test, so a call that is
-	// let through fails later, with another code.
-	for _, scope := range []string{"", "phone:read phone:control"} {
-		access, _, granted := issue(scope)
-		if granted != scopeFull {
-			t.Errorf("scope %q granted %q, want %q", scope, granted, scopeFull)
-		}
-		if _, out := click(access); out["error_code"] == "insufficient_scope" || out["error_code"] == nil {
-			t.Errorf("scope %q: %v, want the call let through to the (absent) bridge", scope, out)
-		}
+	access, _, granted = issue("")
+	if granted != scopeRead {
+		t.Fatalf("omitted scope grants %q, want read-only", granted)
+	}
+	if _, out := click(access); out["error_code"] != "insufficient_scope" {
+		t.Fatalf("omitted scope granted control: %v", out)
+	}
+	bad := authorizeForm(clientID, testCode)
+	bad.Set("scope", "phone:control unknown:thing")
+	if response, _ := postAuthorize(t, srv, bad); response.StatusCode != http.StatusBadRequest {
+		t.Fatalf("unknown scope returned %d, want 400", response.StatusCode)
+	}
+
+	access, _, granted = issue("phone:read phone:control")
+	if granted != scopeFull {
+		t.Fatalf("explicit control grants %q, want %q", granted, scopeFull)
+	}
+	if _, out := click(access); out["error_code"] == "insufficient_scope" || out["error_code"] == nil {
+		t.Errorf("explicit control: %v, want the call let through to the (absent) bridge", out)
 	}
 }
 
@@ -223,8 +231,12 @@ func TestConsentPageSaysWhatTheScopeAllows(t *testing.T) {
 	if !strings.Contains(readOnly, "cannot tap") || strings.Contains(readOnly, "phone:control") {
 		t.Errorf("read-only consent page does not describe a read-only grant:\n%s", readOnly)
 	}
-	full := page("phone:read phone:control <script>")
-	if !strings.Contains(full, "read and control the screen") || strings.Contains(full, "script") {
-		t.Errorf("full consent page is wrong or shows an unknown scope:\n%s", full)
+	full := page("phone:read phone:control")
+	if !strings.Contains(full, "read and control the screen") {
+		t.Errorf("full consent page does not describe control:\n%s", full)
+	}
+	unknown := page("phone:read phone:control <script>")
+	if !strings.Contains(unknown, "unsupported OAuth scope") || strings.Contains(unknown, "<script>") {
+		t.Errorf("an unsupported scope was accepted or reflected:\n%s", unknown)
 	}
 }

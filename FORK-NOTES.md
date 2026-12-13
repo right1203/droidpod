@@ -18,12 +18,20 @@
 - **버전 `0.7.1-fold4.1`** (versionCode 8) — Manifest, `tsfunnel/mcp.go`, 계약 JSON, 테스트 기대값, 문서 User-Agent까지 함께 맞췄습니다.
 - 가드 목록 테스트 추가 (`android-app/test/.../SensitiveAppsTest.java`)
 
+## 0.7.1-fold4.2 (후보)
+
+- 액세스 토큰 최대 15분. 페어링은 최초 토큰 발급 후 7일에 절대 만료되며 갱신으로 연장되지 않습니다. 이전 버전 토큰은 만료 처리되어 다시 페어링해야 합니다.
+- OAuth 기본값은 읽기 전용입니다. 조작은 명시적으로 요청해야 하고, 지원하지 않는 권한은 거부합니다.
+- 캡처 전후 화면 검사를 추가했습니다. 이미지 좌표 입력에는 해당 이미지의 `screenshot_id`가 필요하며, 30초가 지나거나 화면·창이 달라지면 입력을 거부합니다.
+- NH올원뱅크와 NH투자증권 N2를 차단 목록에 추가했습니다.
+- 이 포크를 개인 폰에서 사용할 때는 DroidPod 설정에서 Tailnet Only를 선택하고 Public Funnel을 사용하지 않습니다.
+
 ## 빌드
 
 태그를 밀면 Release 워크플로우가 APK를 만듭니다.
 
 ```bash
-git tag v0.7.1-fold4.1 && git push origin v0.7.1-fold4.1
+git tag v0.7.1-fold4.2 && git push origin v0.7.1-fold4.2
 ```
 
-결과물: `droidpod-v0.7.1-fold4.1-debug.apk` (릴리스 키를 설정하지 않으면 디버그 서명).
+결과물: `droidpod-v0.7.1-fold4.2-debug.apk` (릴리스 키를 설정하지 않으면 디버그 서명).

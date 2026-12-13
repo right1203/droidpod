@@ -85,7 +85,7 @@ var mcpTools = []map[string]any{
 	},
 	{
 		"name":        "phone_screenshot",
-		"description": "Visual fallback: a JPEG of the screen, for when the tree is empty or not enough (canvas, WebView, images). To click a point seen in the image, pass its image pixel to phone_click with coord_space:\"screenshot\".",
+		"description": "Visual fallback: a JPEG of the screen, for when the tree is empty or not enough (canvas, WebView, images). To click a point seen in the image, pass its image pixel to phone_click with coord_space:\"screenshot\" and the returned screenshot_id.",
 		"inputSchema": schema(nil, map[string]any{
 			"max_width": prop("integer", "Max width in pixels (default 540, max 1080)."),
 			"quality":   prop("integer", "JPEG quality 30-95 (default 75)."),
@@ -95,14 +95,15 @@ var mcpTools = []map[string]any{
 		"name":        "phone_click",
 		"description": "Click one target, delivered exactly once. Select by node_id (preferred), text (text or description; an exact match wins), res_id, or x/y. When several distinct targets match nothing is clicked: the result is not_sent / ambiguous_selector with candidates[].node_id to choose from. Returns the settled screen with window_changed and app_changed, which describe what the click led to and are not errors.",
 		"inputSchema": schema(nil, map[string]any{
-			"node_id":     prop("integer", "node_id from the latest tree."),
-			"text":        prop("string", "Visible text or content description. Can be combined with res_id."),
-			"res_id":      prop("string", "Resource id, short (\"send\") or full (\"pkg:id/send\")."),
-			"x":           prop("integer", ""),
-			"y":           prop("integer", ""),
-			"coord_space": enumProp("What x/y are measured in: screen pixels (default) or pixels of the last phone_screenshot image.", "screen", "screenshot"),
-			"long_click":  prop("boolean", ""),
-			"return_tree": returnTreeProp,
+			"node_id":       prop("integer", "node_id from the latest tree."),
+			"text":          prop("string", "Visible text or content description. Can be combined with res_id."),
+			"res_id":        prop("string", "Resource id, short (\"send\") or full (\"pkg:id/send\")."),
+			"x":             prop("integer", ""),
+			"y":             prop("integer", ""),
+			"coord_space":   enumProp("What x/y are measured in: screen pixels (default) or pixels of the last phone_screenshot image (requires screenshot_id).", "screen", "screenshot"),
+			"screenshot_id": prop("string", "Required for coord_space screenshot. Use the id returned with that exact recent image."),
+			"long_click":    prop("boolean", ""),
+			"return_tree":   returnTreeProp,
 		}),
 	},
 	{

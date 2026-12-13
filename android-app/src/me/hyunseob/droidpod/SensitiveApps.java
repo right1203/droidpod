@@ -96,6 +96,7 @@ final class SensitiveApps {
         "com.samsungpop.*", // 삼성증권
         "com.miraeasset.*", // 미래에셋증권
         "com.wooriwm.txsmart", // NH투자증권 나무
+        "com.wooriwm.mugsmart", // NH투자증권 N2
         // Banks
         "viva.republica.toss",
         "com.kakaobank.channel",
@@ -107,6 +108,7 @@ final class SensitiveApps {
         "com.hanabank.*",
         "com.ibk.*",
         "nh.smart.*",
+        "com.nonghyup.nhallonebank", // NH올원뱅크
         "com.chase.*",
         "com.wf.wellsfargomobile",
         "com.infonow.bofa",

@@ -518,7 +518,7 @@ func TestStructuredRejectionIsErrorWithHint(t *testing.T) {
 func TestScreenshotKeepsImageAndCompactMeta(t *testing.T) {
 	app := newBridgeApp(t, func(req bridgeRequest) any {
 		return map[string]any{
-			"mime_type": "image/jpeg", "base64": "QUJD",
+			"mime_type": "image/jpeg", "base64": "QUJD", "screenshot_id": "capture-1",
 			"screen_width": 1080, "screen_height": 2400, "image_width": 540, "image_height": 1200,
 		}
 	})
@@ -533,6 +533,9 @@ func TestScreenshotKeepsImageAndCompactMeta(t *testing.T) {
 	meta, _ := content[1]["text"].(string)
 	if strings.Contains(meta, "\n") || decode(t, meta)["screen_width"] != float64(1080) {
 		t.Errorf("meta should be compact JSON with the screen size: %q", meta)
+	}
+	if meta := decode(t, content[1]["text"].(string)); meta["screenshot_id"] != "capture-1" {
+		t.Fatalf("screenshot ID lost in the MCP response: %v", meta)
 	}
 }
 
@@ -608,7 +611,7 @@ func TestServerVersion(t *testing.T) {
 	app := newApp(t.TempDir(), "http://127.0.0.1:1/rpc", "secret")
 	resp := app.handleRPC(context.Background(), map[string]any{"jsonrpc": "2.0", "id": 1, "method": "initialize"})
 	info := resp["result"].(map[string]any)["serverInfo"].(map[string]any)
-	if info["name"] != "droidpod" || info["version"] != "0.7.1-fold4.1" {
-		t.Errorf("serverInfo = %v, want droidpod 0.7.1-fold4.1", info)
+	if info["name"] != "droidpod" || info["version"] != "0.7.1-fold4.2" {
+		t.Errorf("serverInfo = %v, want droidpod 0.7.1-fold4.2", info)
 	}
 }

@@ -53,11 +53,10 @@ type TokenRecord struct {
 	RefreshToken string `json:"refresh_token,omitempty"`
 	RefreshHash  string `json:"refresh_hash,omitempty"`
 	// ExpiresAt is when the access token stops working.
-	ExpiresAt int64 `json:"expires_at"`
-	// RefreshExpiresAt is when the refresh token stops working if it is
-	// never used. Records written before refresh tokens expired have none
-	// and are given one when they are loaded.
+	ExpiresAt        int64 `json:"expires_at"`
 	RefreshExpiresAt int64 `json:"refresh_expires_at,omitempty"`
+	// The absolute deadline of this consent, carried across refreshes.
+	SessionExpiresAt int64 `json:"session_expires_at,omitempty"`
 	// RefreshRetiredAt is set once the refresh token has been exchanged for
 	// a new pair: it keeps working until this time, then no longer.
 	RefreshRetiredAt int64 `json:"refresh_retired_at,omitempty"`
@@ -75,7 +74,7 @@ func (a *App) loadState() {
 	}
 	a.hashStoredSecretsLocked()
 	a.restorePairingLocked()
-	a.adoptLegacyTokensLocked(a.now())
+	a.dropLegacyTokensLocked()
 	a.purgeTokensLocked(a.now())
 	a.pruneUnlinkedLocked("")
 	// Rewriting on load also drops fields older versions stored, and replaces

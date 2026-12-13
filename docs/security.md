@@ -28,7 +28,7 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
   in words what it will be able to do. A token approved for `phone:read` alone can read the screen, apps and
   notifications; the tools that tap, type, scroll, open apps or links, or reply are left out of its tool list
   and answer `insufficient_scope` without anything being sent to the phone. `phone:control` includes reading.
-  With no explicit scope, the authorization-code flow grants both scopes. Device Flow defaults to read-only.
+  Both OAuth flows default to read-only. Control must be requested explicitly, and unsupported scopes are rejected.
 - **The code never reaches an agent.** It is redacted from every screen tree, DroidPod's own screen cannot be
   screenshotted, tapped or typed into through MCP, and on Android 13+ it is left out of the recents
   thumbnail. A connected agent therefore cannot read the code and hand it to someone else.
@@ -80,10 +80,10 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
   off until you enter a URL. See [Notification webhook](webhook.md) for exactly what is sent.
 - **Tokens** live in the app's private storage, as SHA-256 hashes: the state file holds nothing that can be
   presented to the server, for tokens and client secrets alike. The file is written atomically and synced,
-  and a file that cannot be read is kept under another name instead of being overwritten. Access tokens expire after 30 days and are renewed with a
-  refresh token. Every refresh hands out a new refresh token and retires the one that was used (it keeps
-  working for 60 seconds, in case the answer was lost). A refresh token that is not used for 90 days expires,
-  so a client that has been away that long has to be paired again. Expired tokens are deleted. A client
+  and a file that cannot be read is kept under another name instead of being overwritten. Access tokens expire after at most 15 minutes and can be renewed with a refresh token.
+  Each refresh rotates that token (the replaced one has up to a 60-second retry window).
+  All tokens from a pairing expire seven days after the first token is issued, even after refresh. Older long-lived tokens are
+  dropped on upgrade and their clients must pair again. Expired tokens are deleted. A client
   registered with a `client_secret` has to send it to the token endpoint.
 - **Accessibility is powerful.** The service can see everything on screen. That is the feature, and the
   reason the guard, the pause switch and the spare-phone advice exist.
