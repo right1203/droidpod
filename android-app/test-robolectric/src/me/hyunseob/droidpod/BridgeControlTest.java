@@ -192,23 +192,6 @@ public class BridgeControlTest {
             BridgeService.setPaused(TestApp.app(), false);
             log.effects();
 
-            log.title("network mode, the service running");
-            BridgeState.update(e -> e.funnelReady = true);
-            log.effects();
-            for (String mode : new String[] {"funnel", "tailnet", "tailnet", "something else", "tailnet", "", "tailnet"}) {
-                log.step("set to \"" + mode + "\" (now " + Prefs.networkMode(TestApp.app()) + ")");
-                BridgeService.setNetworkMode(TestApp.app(), mode);
-                log.effects();
-            }
-            log.title("network mode, the service not running");
-            TestApp.running(null);
-            BridgeState.update(e -> e.funnelReady = true);
-            log.effects();
-            for (String mode : new String[] {"tailnet", "funnel", "funnel"}) {
-                log.step("set to \"" + mode + "\" (now " + Prefs.networkMode(TestApp.app()) + ")");
-                BridgeService.setNetworkMode(TestApp.app(), mode);
-                log.effects();
-            }
             log.title("the switches that are only preferences");
             log.step("guard off, on; indicator off, on");
             Prefs.setSensitiveGuard(TestApp.app(), false);
@@ -232,7 +215,7 @@ public class BridgeControlTest {
         try {
             log.text("  returns: " + c.run());
         } catch (Exception e) {
-            log.text("  throws: " + e.getClass().getSimpleName() + ": " + e.getMessage());
+            log.text("  throws: " + e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage()).replace("Connection refused (connect failed)", "Connection refused"));
         }
         log.effects();
     }

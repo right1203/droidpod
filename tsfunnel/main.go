@@ -45,23 +45,16 @@ const (
 	maxRegisterBody = 16 << 10
 )
 
-// The two ways the MCP endpoint can be served (TS_MODE).
-const (
-	modeFunnel  = "funnel"  // public internet, through Tailscale Funnel
-	modeTailnet = "tailnet" // devices of the user's tailnet only
-)
+const modeTailnet = "tailnet"
 
-// parseMode reads TS_MODE. An empty value means Funnel, the default; anything
-// unknown is an error rather than a guess, since guessing wrong could publish
-// a server its owner meant to keep private.
+// parseMode accepts the previous setting for upgrades but never opens a
+// public listener. Unknown values still fail before startup.
 func parseMode(raw string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "", modeFunnel:
-		return modeFunnel, nil
-	case modeTailnet:
+	case "", modeTailnet, "funnel":
 		return modeTailnet, nil
 	}
-	return "", fmt.Errorf("TS_MODE must be %q or %q, got %q", modeFunnel, modeTailnet, raw)
+	return "", fmt.Errorf("TS_MODE must be %q, got %q", modeTailnet, raw)
 }
 
 type App struct {
@@ -119,7 +112,7 @@ func sha256B64(s string) string {
 func init() {
 	// Tailscale omits ipn/localapi/cert.go on GOOS=android; register the ACME cert
 	// handler directly using the public LocalBackend().GetCertPEMWithValidity API
-	// so tsnet.ListenFunnel can automatically provision Let's Encrypt TLS certs on Android.
+	// so tsnet.ListenTLS can automatically provision Let's Encrypt TLS certs on Android.
 	// Other platforms (host-side `go test`) already ship the handler, and a second
 	// registration panics.
 	if runtime.GOOS != "android" {
@@ -263,7 +256,7 @@ func (a *App) authenticateBearer(r *http.Request) (rpcCaller, bool) {
 	if !ok {
 		return rpcCaller{}, false
 	}
-	if now := a.now().UnixMilli(); now >= rec.ExpiresAt || now >= rec.SessionExpiresAt {
+	if now := a.now().UnixMilli(); now >= rec.ExpiresAt {
 		return rpcCaller{}, false
 	}
 	caller := rpcCaller{ClientID: rec.ClientID, Scope: rec.Scope}
@@ -402,12 +395,7 @@ func main() {
 		return tailnetPeerAddrs(st, host)
 	})
 
-	var ln net.Listener
-	if mode == modeTailnet {
-		ln = listenTailnet(srv, lc)
-	} else {
-		ln = listenFunnel(srv, lc)
-	}
+	ln := listenTailnet(srv, lc)
 	defer ln.Close()
 
 	serveErr := make(chan error, 2)
@@ -439,11 +427,7 @@ func main() {
 	// does not stall on ACME, and so the app can show progress meanwhile.
 	go func() {
 		warmCert(lc, dnsName)
-		if mode == modeTailnet {
-			emit("READY Tailnet-only listening on %s/mcp", app.publicBase)
-		} else {
-			emit("READY Funnel listening on %s/mcp", app.publicBase)
-		}
+		emit("READY Tailnet-only listening on %s/mcp", app.publicBase)
 	}()
 
 	if err := <-serveErr; err != nil {
@@ -451,35 +435,8 @@ func main() {
 	}
 }
 
-// listenFunnel blocks until the Funnel listener is up. Funnel being disabled
-// for the tailnet is a state the user fixes in the Tailscale admin console,
-// so it is reported (FUNNEL_ERROR / FUNNEL_HELP_URL) and retried in place
-// instead of exiting, which would tear the tsnet node down every few seconds.
-func listenFunnel(srv *tsnet.Server, lc *local.Client) net.Listener {
-	lastMsg := ""
-	for {
-		ln, err := srv.ListenFunnel("tcp", ":443")
-		if err == nil {
-			emit("FUNNEL_LISTENING")
-			return ln
-		}
-		if msg := err.Error(); msg != lastMsg {
-			lastMsg = msg
-			emit("FUNNEL_ERROR=%s", msg)
-			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-			if resp, qerr := lc.QueryFeature(ctx, "funnel"); qerr == nil && resp != nil && resp.URL != "" {
-				emit("FUNNEL_HELP_URL=%s", resp.URL)
-			}
-			cancel()
-		}
-		time.Sleep(5 * time.Second)
-	}
-}
-
-// listenTailnet blocks until the tailnet-only HTTPS listener is up. It serves
-// the same handler with the same Let's Encrypt certificate as Funnel mode,
-// but only devices of the tailnet can connect. HTTPS being disabled for the
-// tailnet is reported (TAILNET_ERROR) and retried, like a missing Funnel.
+// listenTailnet waits for private HTTPS and first clears any persisted
+// Funnel permission from an earlier installation.
 func listenTailnet(srv *tsnet.Server, lc *local.Client) net.Listener {
 	lastMsg := ""
 	for {

@@ -44,8 +44,8 @@ public class SetupScreenTest {
         s.state("signed in, the address is known", e -> {
             e.authUrl = "";
             e.mcpUrl = MCP;
-            e.lastStatus = "Joined the tailnet. Opening Funnel…";
-        }).show("opening Funnel");
+            e.lastStatus = "Joined the tailnet. Starting private HTTPS…";
+        }).show("starting private HTTPS");
         s.state("a certificate is being issued", e -> {
             e.certProvisioning = true;
             e.certProvisioningSince = SystemClock.elapsedRealtime();
@@ -53,23 +53,11 @@ public class SetupScreenTest {
         s.advance(30).show("30 seconds in");
         s.advance(45).show("75 seconds in");
 
-        s.state("Funnel is not enabled for the tailnet", e -> {
+        s.state("HTTPS is disabled", e -> {
             e.certProvisioning = false;
             e.certProvisioningSince = 0L;
-            e.setupError = "Funnel is not enabled for this tailnet.";
-            e.lastStatus = "Funnel is not enabled for this tailnet yet.";
-        }).show("Funnel has to be enabled");
-        s.tap("Open Funnel Settings");
-        s.state("tsfunnel passes on Tailscale's help link",
-                e -> e.funnelHelpUrl = "https://login.tailscale.com/f/funnel?node=n1234");
-        s.tap("Open Funnel Settings");
-        s.state("the error names HTTPS", e -> e.setupError = "HTTPS certificates are not enabled for this tailnet.")
-                .show("HTTPS has to be enabled");
-
-        s.tap("Want private tailnet-only access instead of Public Funnel? Switch mode in Settings →")
-                .showAll("the hint leads to Settings");
-        s.tap("Tailnet Only").show("Tailnet Only chosen");
-        s.tap("Home").showAll("back on setup, in Tailnet Only");
+            e.setupError = "HTTPS certificates are not enabled for this tailnet.";
+        }).show("HTTPS has to be enabled");
         s.tap("Open DNS Settings");
 
         s.state("the listener is up", e -> {

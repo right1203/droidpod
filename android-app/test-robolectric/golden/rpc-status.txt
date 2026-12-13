@@ -5,7 +5,7 @@
     "funnel_ready": false,
     "tailscale_online": true,
     "tailscale_key_expired": false,
-    "network_mode": "funnel",
+    "network_mode": "tailnet",
     "mcp_url": "",
     "accessibility_enabled": false,
     "notification_listener_enabled": false,

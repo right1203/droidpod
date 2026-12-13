@@ -8,7 +8,7 @@
   status notification: "Starting Tailscale as \"pixel\"…"
   given: TS_HOSTNAME=pixel
   given: TS_AUTHKEY=tskey-auth-example
-  given: TS_MODE=funnel
+  given: TS_MODE=tailnet
   given: DROIDPOD_PAUSED is not set
   given: LOCAL_RPC_URL=http://127.0.0.1:18787/rpc
   given: LOCAL_CONTROL_ADDR=127.0.0.1:18788

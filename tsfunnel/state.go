@@ -55,8 +55,11 @@ type TokenRecord struct {
 	// ExpiresAt is when the access token stops working.
 	ExpiresAt        int64 `json:"expires_at"`
 	RefreshExpiresAt int64 `json:"refresh_expires_at,omitempty"`
-	// The absolute deadline of this consent, carried across refreshes.
-	SessionExpiresAt int64 `json:"session_expires_at,omitempty"`
+	// Identifies consent granted under the explicit phone:control policy.
+	ExplicitScope bool `json:"explicit_scope,omitempty"`
+	// Transitional marker from the seven-day candidate. Its original token
+	// deadlines stand until the client refreshes; it does not set a new cap.
+	LegacySessionExpiresAt int64 `json:"session_expires_at,omitempty"`
 	// RefreshRetiredAt is set once the refresh token has been exchanged for
 	// a new pair: it keeps working until this time, then no longer.
 	RefreshRetiredAt int64 `json:"refresh_retired_at,omitempty"`

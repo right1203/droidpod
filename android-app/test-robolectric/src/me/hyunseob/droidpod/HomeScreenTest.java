@@ -88,15 +88,8 @@ public class HomeScreenTest {
             e.lastStatus = "MagicDNS and HTTPS certificates are not enabled for this tailnet yet.";
         }).show("HTTPS setup required (Tailnet Only)");
         s.tap("Configure");
-        s.note("preference: network mode is Public Funnel");
-        TestApp.prefs().edit().putString(Prefs.KEY_NETWORK_MODE, Prefs.MODE_FUNNEL).commit();
-        s.state("Funnel is off for the tailnet", e -> {
-            e.setupError = "Funnel is not enabled for this tailnet.";
-            e.funnelHelpUrl = "https://login.tailscale.com/f/funnel?node=n1234";
-            e.lastStatus = "Funnel is not enabled for this tailnet yet.";
-        }).show("Funnel setup required");
-        s.tap("Configure");
-
+        TestApp.prefs().edit().putString(Prefs.KEY_NETWORK_MODE, "funnel").commit();
+        org.junit.Assert.assertEquals(Prefs.MODE_TAILNET, Prefs.networkMode(TestApp.app()));
         Golden.check("screen-home-connection", log.text());
     }
 

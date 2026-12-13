@@ -38,10 +38,6 @@ public class SettingsScreenTest {
         s.allow(true, false, true, false).show("two checks fail: they open by themselves");
         s.allow(true, true, true, true).show("and close again");
 
-        s.tap("Public Funnel").show("the mode that is already on");
-        s.tap("Tailnet Only").show("Tailnet Only");
-        s.tap("Public Funnel").show("Public Funnel again");
-
         s.type(HOSTNAME, " My Phone_2! ");
         s.tap("Save & Restart").show("a hostname is cleaned before it is saved");
         s.type(HOSTNAME, "---");

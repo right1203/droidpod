@@ -73,44 +73,82 @@ func TestRefreshTokenRotates(t *testing.T) {
 	}
 }
 
-func TestTokensExpireOnTheAppClock(t *testing.T) {
+func TestAccessExpiresInOneDayAndRefreshRollsPastSevenDays(t *testing.T) {
 	app, clock, srv := newTestApp(t)
 	clientID := registerClient(t, srv, testRedirect)
 	pairedAt := clock.t
 	access, refresh := issueToken(t, srv, clientID)
 
-	clock.t = clock.t.Add(accessTokenTTL + time.Minute)
+	clock.t = pairedAt.Add(24*time.Hour - time.Millisecond)
+	if got := mcpStatus(t, srv, access); got != http.StatusOK {
+		t.Fatalf("access just before one day: status %d", got)
+	}
+	clock.t = pairedAt.Add(24 * time.Hour)
 	if got := mcpStatus(t, srv, access); got != http.StatusUnauthorized {
-		t.Fatalf("access token past its lifetime: status %d, want 401", got)
+		t.Fatalf("access at one day: status %d, want 401", got)
 	}
-	// The refresh token outlives the first access token, not the absolute session.
-	status, access2, refresh2 := refreshWith(t, srv, refresh)
-	if status != http.StatusOK || mcpStatus(t, srv, access2) != http.StatusOK {
-		t.Fatalf("refresh after the access token expired: status %d", status)
+	// Refresh after seven days, then after the initial refresh deadline. The
+	// newest refresh token should still work without consenting again.
+	for _, elapsed := range []time.Duration{8 * 24 * time.Hour, 91 * 24 * time.Hour} {
+		clock.t = pairedAt.Add(elapsed)
+		status, out := exchange(t, srv, url.Values{
+			"grant_type": {"refresh_token"}, "refresh_token": {refresh},
+		})
+		access, _ = out["access_token"].(string)
+		refresh, _ = out["refresh_token"].(string)
+		if status != http.StatusOK || out["expires_in"] != float64(86400) || refresh == "" ||
+			mcpStatus(t, srv, access) != http.StatusOK {
+			t.Fatalf("rotation at %s: got %d and expires_in=%v", elapsed, status, out["expires_in"])
+		}
 	}
-	clock.t = pairedAt.Add(refreshTokenTTL - time.Minute)
-	status, out := exchange(t, srv, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {refresh2}})
-	lastAccess, _ := out["access_token"].(string)
-	lastRefresh, _ := out["refresh_token"].(string)
-	if status != http.StatusOK || out["expires_in"] != float64(60) || mcpStatus(t, srv, lastAccess) != http.StatusOK {
-		t.Fatalf("refresh near the session deadline: %d, %v", status, out["expires_in"])
-	}
-	clock.t = pairedAt.Add(refreshTokenTTL)
-	if got := mcpStatus(t, srv, lastAccess); got != http.StatusUnauthorized {
-		t.Fatalf("access at the absolute deadline: status %d, want 401", got)
-	}
-	if status, _, _ := refreshWith(t, srv, lastRefresh); status != http.StatusBadRequest {
-		t.Fatalf("refresh at the absolute deadline: status %d, want 400", status)
+	clock.t = clock.t.Add(90 * 24 * time.Hour)
+	if status, _, _ := refreshWith(t, srv, refresh); status != http.StatusBadRequest {
+		t.Fatalf("refresh at the inactivity deadline: status %d, want 400", status)
 	}
 	app.mu.Lock()
 	app.purgeTokensLocked(app.now())
 	left := len(app.state.Tokens)
 	app.mu.Unlock()
-	if left != 0 {
-		t.Fatalf("%d dead token records were kept", left)
+	if left != 0 || app.controlStatus().ClientCount != 0 {
+		t.Fatalf("expired pairing still listed: %d token records", left)
 	}
-	if st := app.controlStatus(); st.ClientCount != 0 {
-		t.Fatalf("a client with no working token is still listed as connected: %+v", st.Clients)
+}
+
+func TestSevenDayCandidateCanRefreshWithoutPairingAgain(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now()
+	oldEnd := now.Add(time.Minute)
+	prior := PersistedState{
+		Clients: map[string]OAuthClient{"client_current": {ClientID: "client_current"}},
+		Tokens: map[string]TokenRecord{tokenHash("at_current"): {
+			ClientID: "client_current", Scope: scopeRead, RefreshHash: tokenHash("rt_current"),
+			ExpiresAt: oldEnd.UnixMilli(), RefreshExpiresAt: oldEnd.UnixMilli(),
+			LegacySessionExpiresAt: oldEnd.UnixMilli(),
+		}},
+	}
+	raw, err := json.Marshal(prior)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "mcp-state.json"), raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	app := newApp(dir, "http://127.0.0.1:1/rpc", "secret")
+	// Fix the OAuth clock so no real-time waiting or time drift is involved.
+	clock := &fakeClock{t: now}
+	app.now = clock.now
+	srv := httptest.NewServer(app)
+	defer srv.Close()
+	status, access, refresh := refreshWith(t, srv, "rt_current")
+	if status != http.StatusOK {
+		t.Fatalf("migration refresh: status %d", status)
+	}
+	clock.t = oldEnd.Add(time.Second)
+	if mcpStatus(t, srv, access) != http.StatusOK {
+		t.Fatal("replacement access token expired at the former pairing deadline")
+	}
+	if status, _, _ := refreshWith(t, srv, refresh); status != http.StatusOK {
+		t.Fatalf("rotation past the old deadline: status %d", status)
 	}
 }
 

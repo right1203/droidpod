@@ -70,20 +70,16 @@ DroidPod gives whoever holds a token the ability to operate your phone. Treat it
   sessions, the Settings app) is fully visible and operable. Text on screen is also untrusted input to the
   agent: a web page or a chat message can try to steer it (prompt injection). The safest setup is a phone
   that only holds the accounts you are willing to hand to an agent.
-- **The endpoint is public in the default mode.** Funnel exposes the hostname to the internet, and the
-  certificate puts `droidpod.<your-tailnet>.ts.net` in public Certificate Transparency logs. Authentication
-  is what protects it, not obscurity. Without a token, `/health` reveals only
-  `{"ok":true,"service":"droidpod"}`. Tailnet Only mode removes the public listener.
-- **TLS ends on the phone.** Tailscale's Funnel servers relay the encrypted stream and do not hold the
-  certificate key. No DroidPod server exists; nothing is sent to the author.
+- **Tailnet Only.** There is no public listener. Tailnet access and DroidPod OAuth are separate checks.
+  The public certificate may disclose the DNS hostname in Certificate Transparency logs. TLS ends on the phone.
 - **A webhook sends notification content off the phone,** to the URL you configured and nowhere else. It is
   off until you enter a URL. See [Notification webhook](webhook.md) for exactly what is sent.
 - **Tokens** live in the app's private storage, as SHA-256 hashes: the state file holds nothing that can be
   presented to the server, for tokens and client secrets alike. The file is written atomically and synced,
-  and a file that cannot be read is kept under another name instead of being overwritten. Access tokens expire after at most 15 minutes and can be renewed with a refresh token.
-  Each refresh rotates that token (the replaced one has up to a 60-second retry window).
-  All tokens from a pairing expire seven days after the first token is issued, even after refresh. Older long-lived tokens are
-  dropped on upgrade and their clients must pair again. Expired tokens are deleted. A client
+  and a file that cannot be read is kept under another name instead of being overwritten. Access tokens expire after 24 hours. Each refresh rotates the refresh token
+  (a replaced token has up to 60 seconds for retries) and renews the 90-day inactivity window.
+  There is no fixed consent deadline, but settings can revoke a client at any time. Tokens from older
+  releases without explicit control consent are dropped on upgrade. Expired tokens are deleted. A client
   registered with a `client_secret` has to send it to the token endpoint.
 - **Accessibility is powerful.** The service can see everything on screen. That is the feature, and the
   reason the guard, the pause switch and the spare-phone advice exist.

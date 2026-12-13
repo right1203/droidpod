@@ -1,14 +1,14 @@
 # DroidPod — Project Instructions
 
 ## Overview
-- **Goal:** Android phone as a 100% standalone Remote MCP server (`me.hyunseob.droidpod`) with embedded Tailscale `tsnet` (Public Funnel or Tailnet-only) + OAuth 2.0 (PKCE S256/DCR) + Accessibility tree + Notification/RemoteInput bridge + outbound notification webhook.
+- **Goal:** Android phone as a 100% standalone Remote MCP server (`me.hyunseob.droidpod`) with embedded Tailscale `tsnet` (Tailnet Only) + OAuth 2.0 (PKCE S256/DCR) + Accessibility tree + Notification/RemoteInput bridge + outbound notification webhook.
 - **No PC / No Cloud Relay / No Root / No Shizuku:** Everything runs inside one Android APK (`android-app/` + `tsfunnel/`).
 
 ## Key Android 17 / `tsnet` Implementation Notes (Already Verified on POCO X3 Pro, API 37)
 1. **Android `netlink_route_socket` SELinux denial:** Always build `tsfunnel` with `CGO_ENABLED=0 GOOS=android GOARCH=arm64` and keep `netmon.RegisterInterfaceGetter(...)` in `tsfunnel/main.go`.
-2. **Android ACME TLS certs (`ListenFunnel` / `ListenTLS`):** Tailscale's `ipn/localapi/cert.go` is disabled on `GOOS=android`. `tsfunnel/main.go` explicitly calls `localapi.Register("cert/", ...)` backed by `h.LocalBackend().GetCertPEMWithValidity(...)` so Let's Encrypt certs provision automatically on-device. Both network modes depend on it.
+2. **Android ACME TLS certs (`ListenTLS`):** Tailscale's `ipn/localapi/cert.go` is disabled on `GOOS=android`. `tsfunnel/main.go` explicitly calls `localapi.Register("cert/", ...)` backed by `h.LocalBackend().GetCertPEMWithValidity(...)` so Let's Encrypt certs provision automatically on-device. The private HTTPS listener depends on it.
 3. **DNS & CA Certs on Android:** `setupAndroidNetworkEnv()` sets pure-Go DNS (`1.1.1.1` / `8.8.8.8`) and `SSL_CERT_DIR` (`/apex/com.android.conscrypt/cacerts:/system/etc/security/cacerts`).
-4. **Network mode (`TS_MODE`):** `KEY_NETWORK_MODE` in `SharedPreferences` is passed to `tsfunnel` as `TS_MODE=funnel` (default, `srv.ListenFunnel`) or `TS_MODE=tailnet` (`srv.ListenTLS`, after `disableFunnel` clears any stored Funnel permission). An unknown value is fatal rather than guessed. The UI reads the `READY Funnel listening` / `READY Tailnet-only listening` and `FUNNEL_ERROR=` / `TAILNET_ERROR=` events in `BridgeService.handleTsEvent`; keep them in sync. Events are sent with `emit` (`tsfunnel/events.go`), never `log.Printf`: the app acts only on lines that start with the per-launch event tag.
+4. **Network mode (`TS_MODE`):** Only `srv.ListenTLS` is supported. Legacy `TS_MODE=funnel` is normalized to tailnet. `disableFunnel` must clear any persisted Funnel permission before binding; otherwise it retries without a listener. Keep the authenticated `READY Tailnet-only listening` and `TAILNET_ERROR=` events in sync with `BridgeService`.
 5. **APK Packaging:** Keep `android:extractNativeLibs="true"` in `AndroidManifest.xml`, bundle `lib/arm64-v8a/libtsfunnel.so` uncompressed (`zip -0`), and keep `android:canTakeScreenshot="true"` in `res/xml/accessibility_service_config.xml`.
 
 ## Security Invariants (keep these true)

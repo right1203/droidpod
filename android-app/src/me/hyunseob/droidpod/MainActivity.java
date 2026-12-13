@@ -120,7 +120,6 @@ public class MainActivity extends Activity {
     private TextView setupProgressText;
     private View setupRestrictedBox;
     private SetupStep[] setupSteps;
-    private TextView tailnetSwitchHint;
 
     // Home views
     private LinearLayout statusBanner;
@@ -155,8 +154,6 @@ public class MainActivity extends Activity {
     private Switch overlaySwitch;
 
     // Settings views
-    private TextView modeFunnelSeg;
-    private TextView modeTailnetSeg;
     private EditText hostInput;
     /** The confirmation for settings that arrived by intent, while it is showing. */
     private AlertDialog pendingSetupDialog;
@@ -361,7 +358,7 @@ public class MainActivity extends Activity {
             "Enable Accessibility service",
             "Enable Notification access",
             "Disable battery optimization",
-            "Connect Tailscale & Funnel"
+            "Connect Tailscale"
         };
         setupSteps = new SetupStep[titles.length];
         for (int i = 0; i < titles.length; i++) {
@@ -372,14 +369,6 @@ public class MainActivity extends Activity {
             });
             container.addView(setupSteps[i].view, topMargin(10));
         }
-
-        tailnetSwitchHint = text("Want private tailnet-only access instead of Public Funnel? Switch mode in Settings →",
-                12, BLUE, true);
-        tailnetSwitchHint.setPadding(dp(16), dp(12), dp(16), dp(12));
-        tailnetSwitchHint.setMinHeight(dp(48));
-        tailnetSwitchHint.setGravity(Gravity.CENTER_VERTICAL);
-        tailnetSwitchHint.setOnClickListener(v -> selectTab(TAB_SETTINGS));
-        container.addView(tailnetSwitchHint, topMargin(6));
 
         return container;
     }
@@ -630,27 +619,7 @@ public class MainActivity extends Activity {
         LinearLayout netCard = card();
         netCard.addView(text("Network", 16, TEXT, true));
 
-        LinearLayout modeRow = new LinearLayout(this);
-        modeRow.setOrientation(LinearLayout.HORIZONTAL);
-        modeRow.setPadding(dp(3), dp(3), dp(3), dp(3));
-        GradientDrawable mbg = new GradientDrawable();
-        mbg.setCornerRadius(dp(10));
-        mbg.setColor(BG);
-        mbg.setStroke(dp(1), STROKE);
-        modeRow.setBackground(mbg);
-
-        modeFunnelSeg = modeSegment("Public Funnel");
-        modeFunnelSeg.setOnClickListener(v -> switchMode(Prefs.MODE_FUNNEL));
-        modeTailnetSeg = modeSegment("Tailnet Only");
-        modeTailnetSeg.setOnClickListener(v -> switchMode(Prefs.MODE_TAILNET));
-        modeRow.addView(modeFunnelSeg, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        mlp.leftMargin = dp(4);
-        modeRow.addView(modeTailnetSeg, mlp);
-        netCard.addView(modeRow, topMargin(12));
-
-        TextView modeHint = text("Public Funnel: for Claude, ChatGPT, Meta Muse · "
-                + "Tailnet Only: private to your Tailscale devices", 12, TEXT_DIM, false);
+        TextView modeHint = text("Tailnet Only: reachable only by permitted devices on your Tailscale network.", 12, TEXT_DIM, false);
         modeHint.setLineSpacing(dp(2), 1f);
         netCard.addView(modeHint, topMargin(8));
 
@@ -746,7 +715,7 @@ public class MainActivity extends Activity {
             "Accessibility service",
             "Notification access",
             "Battery optimization",
-            "Tailscale & Funnel"
+            "Tailscale (Tailnet only)"
         };
         settingsSteps = new SetupStep[titles.length];
         for (int i = 0; i < titles.length; i++) {
@@ -866,7 +835,6 @@ public class MainActivity extends Activity {
                 "Allow Background Use", true, this::requestBatteryExemption, null, null);
         bindStep(setupSteps[4], ui.tsState, ui.activeSetupIdx == 4,
                 ui.tsTitle, ui.tsDesc, ui.tsAction, ui.tsPrimary, tsRun, ui.tsSubDone, ui.tsSubProgress);
-        tailnetSwitchHint.setVisibility(!ui.live && !ui.tailnetOnly ? View.VISIBLE : View.GONE);
 
         // ---- Home Hero Banner
         styleBanner(surfaceOf(ui.bannerTone), strokeOf(ui.bannerTone));
@@ -923,8 +891,6 @@ public class MainActivity extends Activity {
         }
 
         // ---- Settings views
-        styleModeSegment(modeFunnelSeg, !ui.tailnetOnly);
-        styleModeSegment(modeTailnetSeg, ui.tailnetOnly);
 
         setText(webhookBadge, ui.webhookBadge);
         webhookBadge.setTextColor(textOf(ui.webhookBadgeTone));
@@ -1251,15 +1217,6 @@ public class MainActivity extends Activity {
         svc.putExtra(BridgeService.EXTRA_FORCE_RESTART, true);
         startForegroundService(svc);
         Toast.makeText(this, "Restarting as " + host, Toast.LENGTH_SHORT).show();
-    }
-
-    private void switchMode(String mode) {
-        if (mode.equals(Prefs.networkMode(this))) return;
-        BridgeService.setNetworkMode(this, mode);
-        updateUi();
-        Toast.makeText(this, Prefs.MODE_TAILNET.equals(mode)
-                ? "Tailnet Only. Restarting; public access is off."
-                : "Public Funnel. Restarting; the MCP URL is public again.", Toast.LENGTH_SHORT).show();
     }
 
     /** Stores what the webhook fields hold. Returns false, with a toast, when the URL cannot be used. */
@@ -1633,28 +1590,6 @@ public class MainActivity extends Activity {
         bg.setColor(active ? 0xFF2D333B : Color.TRANSPARENT);
         tab.setBackground(bg);
         tab.setTextColor(active ? Color.WHITE : TEXT_DIM);
-    }
-
-    private TextView modeSegment(String label) {
-        TextView t = new TextView(this);
-        t.setText(label);
-        t.setTextSize(13);
-        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        t.setGravity(Gravity.CENTER);
-        t.setMinHeight(dp(44));
-        t.setPadding(dp(10), dp(10), dp(10), dp(10));
-        return t;
-    }
-
-    private void styleModeSegment(TextView seg, boolean active) {
-        Object cur = seg.getTag();
-        if (cur != null && (Boolean) cur == active) return;
-        seg.setTag(active);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(7));
-        bg.setColor(active ? GREEN_PRIMARY : Color.TRANSPARENT);
-        seg.setBackground(bg);
-        seg.setTextColor(active ? Color.WHITE : TEXT_DIM);
     }
 
     private TextView inlineAction(String label, int color, boolean trailing) {

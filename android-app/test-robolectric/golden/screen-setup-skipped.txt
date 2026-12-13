@@ -20,7 +20,7 @@ ScrollView
           LinearLayout
             LinearLayout
               View bg=#FF56D364
-              Text "Live · Public Funnel" color=#FF56D364 size=16
+              Text "Live · Tailnet Only" color=#FF56D364 size=16
             Text "Checking clients… · TLS active" color=#FF9AA4B0 size=13 top=3
           Button "Pause" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
         LinearLayout bg=#FF292014 stroke=#FF543D1D/1 pad=16,12,14,12 top=12
@@ -42,7 +42,7 @@ ScrollView
           Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
           LinearLayout
             View bg=#FF2A3038 top=16
-            Text "Paste the setup prompt into Muse, Grok Bot or another agent. If needed, add the MCP URL in connector settings." color=#FF9AA4B0 size=13 top=12
+            Text "Use a client on a device that can reach your tailnet. This fork does not support Public Funnel." color=#FF9AA4B0 size=13 top=12
             Button "Copy setup prompt" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
         LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
           Text "Access & Protection" color=#FFF1F3F5 size=16
@@ -77,10 +77,7 @@ ScrollView
       LinearLayout top=18
         LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18
           Text "Network" color=#FFF1F3F5 size=16
-          LinearLayout bg=#FF141619 stroke=#FF2A3038/1 pad=3,3,3,3 top=12
-            Text "Public Funnel" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=10,10,10,10 tappable
-            Text "Tailnet Only" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
-          Text "Public Funnel: for Claude, ChatGPT, Meta Muse · Tailnet Only: private to your Tailscale devices" color=#FF9AA4B0 size=12 top=8
+          Text "Tailnet Only: reachable only by permitted devices on your Tailscale network." color=#FF9AA4B0 size=12 top=8
           View bg=#FF2A3038 top=16
           Text "Tailscale hostname" color=#FF9AA4B0 size=13 top=14
           LinearLayout top=8
@@ -138,7 +135,7 @@ ScrollView
             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
               LinearLayout
                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-                Text "Tailscale & Funnel" color=#FF9AA4B0 size=14
+                Text "Tailscale (Tailnet only)" color=#FF9AA4B0 size=14
         Text "DroidPod v<version> · OAuth 2.0 (PKCE S256) · Standalone tsnet" color=#FF8B96A3 size=12 top=20
 > tap "Allow" (1 of 2)
   opens: android.content.pm.action.REQUEST_PERMISSIONS android.content.pm.extra.REQUEST_PERMISSIONS_DEVICE_ID=0 android.content.pm.extra.REQUEST_PERMISSIONS_NAMES=[android.permission.POST_NOTIFICATIONS]
@@ -165,10 +162,7 @@ ScrollView
         LinearLayout top=18
 -         LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18
 -           Text "Network" color=#FFF1F3F5 size=16
--           LinearLayout bg=#FF141619 stroke=#FF2A3038/1 pad=3,3,3,3 top=12
--             Text "Public Funnel" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=10,10,10,10 tappable
--             Text "Tailnet Only" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
--           Text "Public Funnel: for Claude, ChatGPT, Meta Muse · Tailnet Only: private to your Tailscale devices" color=#FF9AA4B0 size=12 top=8
+-           Text "Tailnet Only: reachable only by permitted devices on your Tailscale network." color=#FF9AA4B0 size=12 top=8
 -           View bg=#FF2A3038 top=16
 -           Text "Tailscale hostname" color=#FF9AA4B0 size=13 top=14
 -           LinearLayout top=8
@@ -194,7 +188,7 @@ ScrollView
 -           Text "Off. Add a URL to push new notifications as they arrive." color=#FF9AA4B0 size=12 top=10
 +             LinearLayout
 +               View bg=#FF56D364
-+               Text "Live · Public Funnel" color=#FF56D364 size=16
++               Text "Live · Tailnet Only" color=#FF56D364 size=16
 +             Text "Checking clients… · TLS active" color=#FF9AA4B0 size=13 top=3
 +           Button "Pause" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
 +         LinearLayout bg=#FF292014 stroke=#FF543D1D/1 pad=16,12,14,12 top=12
@@ -238,7 +232,7 @@ ScrollView
 -             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -               LinearLayout
 -                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
--                 Text "Tailscale & Funnel" color=#FF9AA4B0 size=14
+-                 Text "Tailscale (Tailnet only)" color=#FF9AA4B0 size=14
 -         Text "DroidPod v<version> · OAuth 2.0 (PKCE S256) · Standalone tsnet" color=#FF8B96A3 size=12 top=20
 +             Text "Pairing code" color=#FF9AA4B0 size=13
 +             Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 tappable
@@ -254,7 +248,7 @@ ScrollView
 +           Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
 +           LinearLayout
 +             View bg=#FF2A3038 top=16
-+             Text "Paste the setup prompt into Muse, Grok Bot or another agent. If needed, add the MCP URL in connector settings." color=#FF9AA4B0 size=13 top=12
++             Text "Use a client on a device that can reach your tailnet. This fork does not support Public Funnel." color=#FF9AA4B0 size=13 top=12
 +             Button "Copy setup prompt" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
 +         LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
 +           Text "Access & Protection" color=#FFF1F3F5 size=16

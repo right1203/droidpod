@@ -17,10 +17,10 @@
 > tsfunnel says: PUBLIC_BASE=https://pixel.tail1234.ts.net
 > tsfunnel says: MCP_URL=https://pixel.tail1234.ts.net/mcp
   state mcpUrl: "" -> "https://pixel.tail1234.ts.net/mcp"
-  state lastStatus: "Tailscale sign-in required. Open DroidPod to reconnect." -> "Joined the tailnet. Opening Funnel…"
-  status notification: "Joined the tailnet. Opening Funnel…"
+  state lastStatus: "Tailscale sign-in required. Open DroidPod to reconnect." -> "Joined the tailnet. Starting the Tailnet-only listener…"
+  status notification: "Joined the tailnet. Starting the Tailnet-only listener…"
 > tsfunnel says: CERT_PROVISIONING=pixel.tail1234.ts.net
-  state lastStatus: "Joined the tailnet. Opening Funnel…" -> "Getting a Let's Encrypt certificate… The first time can take a minute."
+  state lastStatus: "Joined the tailnet. Starting the Tailnet-only listener…" -> "Getting a Let's Encrypt certificate… The first time can take a minute."
   state certProvisioning: false -> true
   state certProvisioningSince: 0 -> now
   status notification: "Getting a Let's Encrypt certificate… The first time can take a minute."

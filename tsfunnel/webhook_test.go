@@ -611,10 +611,10 @@ func TestWebhookQueueIsBounded(t *testing.T) {
 
 func TestParseMode(t *testing.T) {
 	for raw, want := range map[string]string{
-		"":          modeFunnel,
-		"funnel":    modeFunnel,
-		"Funnel":    modeFunnel,
-		" funnel\n": modeFunnel,
+		"":          modeTailnet,
+		"funnel":    modeTailnet,
+		"Funnel":    modeTailnet,
+		" funnel\n": modeTailnet,
 		"tailnet":   modeTailnet,
 		"TAILNET":   modeTailnet,
 		" tailnet ": modeTailnet,

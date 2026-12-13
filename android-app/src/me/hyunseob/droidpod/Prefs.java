@@ -27,9 +27,8 @@ final class Prefs {
     public static final String KEY_SENSITIVE_GUARD = "sensitive_guard";
     /** On-screen edge glow, status label and agent cursor while an agent controls the phone, on by default. */
     public static final String KEY_SHOW_OVERLAY = "show_overlay";
-    /** How the MCP endpoint is served: {@link #MODE_FUNNEL} (default) or {@link #MODE_TAILNET}. */
+    // Kept to recognize preferences written by older builds; no mode switch remains.
     public static final String KEY_NETWORK_MODE = "network_mode";
-    public static final String MODE_FUNNEL = "funnel";
     public static final String MODE_TAILNET = "tailnet";
     /** Where new notifications are pushed. Empty means the webhook is off. */
     public static final String KEY_WEBHOOK_URL = "webhook_url";
@@ -113,8 +112,7 @@ final class Prefs {
     }
 
     public static String networkMode(Context ctx) {
-        String mode = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_NETWORK_MODE, MODE_FUNNEL);
-        return MODE_TAILNET.equals(mode) ? MODE_TAILNET : MODE_FUNNEL;
+        return MODE_TAILNET;
     }
 
     public static boolean isPaused(Context ctx) {

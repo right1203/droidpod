@@ -6,14 +6,14 @@ Never ask for the six-digit pairing code, credentials, or a screenshot of the pa
 
 ## Get the phone online
 
-1. On a spare arm64 phone running Android 9 or newer, open the [installer](https://hyunseob.github.io/droidpod/install.html) and install the APK.
-2. Follow the in-app checks for notifications, Accessibility, notification access and battery optimization. If Android blocks a permission, see [restricted settings](https://github.com/HyunSeob/droidpod/blob/main/docs/setup.md#2-allow-restricted-settings-android-13).
-3. Sign in to Tailscale and enable MagicDNS and HTTPS certificates. Choose Tailnet Only if the MCP client runs inside the tailnet. A cloud connector outside the tailnet needs Public Funnel and [Funnel permission](https://github.com/HyunSeob/droidpod/blob/main/docs/setup.md#4-sign-in-to-tailscale-and-enable-funnel-once-per-tailnet). Wait for **LIVE**.
+1. On a spare arm64 phone running Android 9 or newer, open the [fork releases](https://github.com/right1203/droidpod/releases) and install the APK.
+2. Follow the in-app checks for notifications, Accessibility, notification access and battery optimization. If Android blocks a permission, see [restricted settings](setup.md#2-allow-restricted-settings-android-13).
+3. Sign in to Tailscale, enable MagicDNS and HTTPS certificates, and wait for **LIVE**. Never enable Public Funnel for this fork.
 
 ## Connect the client
 
-1. Use the MCP URL if supplied. Otherwise ask for the URL or the **Device** and **Tailnet** labels under MCP URL. For two single DNS labels, build `https://<device>.<tailnet>.ts.net/mcp`, preserving suffixes like `-1`. Have the user check the address against the phone.
-2. Prefer the client's native Streamable HTTP connector with OAuth PKCE S256. If you cannot add a server yourself, walk the user through [connector settings](https://github.com/HyunSeob/droidpod/blob/main/docs/setup.md#5-connect-a-client).
+1. Use the MCP URL from the phone. If the user only has the **Device** and **Tailnet** labels, build `https://<device>.<tailnet>.ts.net/mcp` and have them verify it against the app, preserving suffixes like `-1`.
+2. Use a Streamable HTTP client with OAuth PKCE S256 that runs on a device allowed to reach the tailnet. A cloud connector outside the tailnet cannot connect. See [client setup](setup.md#5-pair-a-client-from-a-tailnet-device).
 3. If handling OAuth directly without a working browser callback, use Device Flow below. If you cannot store tokens privately or call MCP, use a compatible connector instead. Do not ask the user to paste tokens into chat.
 
 ## Device Flow for direct HTTP clients (RFC 8628)
@@ -33,4 +33,4 @@ Use this only if you can make HTTPS requests, keep credentials private across ca
 
 Call `phone_status` and report any issues. If the connector is only available in a new chat, have the user run that check there. A locked phone can still be connected. Ask the user to unlock it locally only for screen control.
 
-If the user wants a control test and granted control, open Calculator, compute 123 × 456 and check that the display shows 56,088. The optional [DroidPod skill](https://github.com/HyunSeob/droidpod/blob/main/SKILL.md) covers everyday tasks after pairing.
+If the user wants a control test and granted control, open Calculator, compute 123 × 456 and check that the display shows 56,088. The optional [DroidPod skill](../SKILL.md) covers everyday tasks after pairing.

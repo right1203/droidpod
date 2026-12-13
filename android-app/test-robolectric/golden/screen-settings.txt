@@ -14,10 +14,7 @@ ScrollView
       LinearLayout top=18
         LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18
           Text "Network" color=#FFF1F3F5 size=16
-          LinearLayout bg=#FF141619 stroke=#FF2A3038/1 pad=3,3,3,3 top=12
-            Text "Public Funnel" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=10,10,10,10 tappable
-            Text "Tailnet Only" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
-          Text "Public Funnel: for Claude, ChatGPT, Meta Muse · Tailnet Only: private to your Tailscale devices" color=#FF9AA4B0 size=12 top=8
+          Text "Tailnet Only: reachable only by permitted devices on your Tailscale network." color=#FF9AA4B0 size=12 top=8
           View bg=#FF2A3038 top=16
           Text "Tailscale hostname" color=#FF9AA4B0 size=13 top=14
           LinearLayout top=8
@@ -69,7 +66,7 @@ ScrollView
 +             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +               LinearLayout
 +                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+                 Text "Tailscale & Funnel" color=#FF9AA4B0 size=14
++                 Text "Tailscale (Tailnet only)" color=#FF9AA4B0 size=14
 > tap "System checks"
 == checks closed (changes)
               Text "System checks" color=#FFF1F3F5 size=16
@@ -94,7 +91,7 @@ ScrollView
 -             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -               LinearLayout
 -                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
--                 Text "Tailscale & Funnel" color=#FF9AA4B0 size=14
+-                 Text "Tailscale (Tailnet only)" color=#FF9AA4B0 size=14
 +             Text "5/5 ready · Show" color=#FF56D364 size=13
 > android: notifications allowed, accessibility service off, notification access on, battery optimized
 == two checks fail: they open by themselves (changes)
@@ -129,7 +126,7 @@ ScrollView
 +             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 +               LinearLayout
 +                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
-+                 Text "Tailscale & Funnel" color=#FF9AA4B0 size=14
++                 Text "Tailscale (Tailnet only)" color=#FF9AA4B0 size=14
 > android: notifications allowed, accessibility service on, notification access on, battery unrestricted
 == and close again (changes)
               Text "System checks" color=#FFF1F3F5 size=16
@@ -162,31 +159,8 @@ ScrollView
 -             LinearLayout bg=#00000000 pad=16,6,16,6 top=10
 -               LinearLayout
 -                 Text "✓" color=#FFFFFFFF size=11 bg=#FF1F7A31
--                 Text "Tailscale & Funnel" color=#FF9AA4B0 size=14
+-                 Text "Tailscale (Tailnet only)" color=#FF9AA4B0 size=14
 +             Text "5/5 ready · Show" color=#FF56D364 size=13
-> tap "Public Funnel"
-== the mode that is already on (changes)
-(nothing changed)
-> tap "Tailnet Only"
-  pref network_mode: null -> tailnet
-  starts service: .BridgeService
-  toast: "Tailnet Only. Restarting; public access is off."
-== Tailnet Only (changes)
-            LinearLayout bg=#FF141619 stroke=#FF2A3038/1 pad=3,3,3,3 top=12
--             Text "Public Funnel" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=10,10,10,10 tappable
--             Text "Tailnet Only" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
-+             Text "Public Funnel" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
-+             Text "Tailnet Only" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=10,10,10,10 tappable
-> tap "Public Funnel"
-  pref network_mode: tailnet -> funnel
-  starts service: .BridgeService
-  toast: "Public Funnel. Restarting; the MCP URL is public again."
-== Public Funnel again (changes)
-            LinearLayout bg=#FF141619 stroke=#FF2A3038/1 pad=3,3,3,3 top=12
--             Text "Public Funnel" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
--             Text "Tailnet Only" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=10,10,10,10 tappable
-+             Text "Public Funnel" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=10,10,10,10 tappable
-+             Text "Tailnet Only" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
 > type " My Phone_2! " into field 1
 > tap "Save & Restart"
   starts service: .BridgeService force_restart=true ts_hostname="myphone2"
@@ -228,14 +202,14 @@ ScrollView
 +             LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=16,14,16,16 top=10
 +               LinearLayout
 +                 Text "" color=#FFFFFFFF size=11 bg=#00000000 stroke=#FF56D364/2
-+                 Text "Tailscale & Funnel" color=#FFF1F3F5 size=14
++                 Text "Tailscale (Tailnet only)" color=#FFF1F3F5 size=14
 +               LinearLayout top=10
 +                 LinearLayout
 +                   Text "✓" color=#FF56D364 size=12
 +                   Text "Tailscale connected" color=#FFF1F3F5 size=13
 +                 LinearLayout top=6
 +                   Spinner tint=#FF56D364
-+                   Text "Opening Tailscale Funnel…" color=#FF9AA4B0 size=13
++                   Text "Starting Tailnet-only HTTPS listener…" color=#FF9AA4B0 size=13
 > go back
 == back goes Home (changes)
           LinearLayout bg=#FF1E2227 stroke=#FF2A3038/1 pad=3,3,3,3
@@ -247,10 +221,7 @@ ScrollView
         LinearLayout top=18
 -         LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18
 -           Text "Network" color=#FFF1F3F5 size=16
--           LinearLayout bg=#FF141619 stroke=#FF2A3038/1 pad=3,3,3,3 top=12
--             Text "Public Funnel" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=10,10,10,10 tappable
--             Text "Tailnet Only" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
--           Text "Public Funnel: for Claude, ChatGPT, Meta Muse · Tailnet Only: private to your Tailscale devices" color=#FF9AA4B0 size=12 top=8
+-           Text "Tailnet Only: reachable only by permitted devices on your Tailscale network." color=#FF9AA4B0 size=12 top=8
 -           View bg=#FF2A3038 top=16
 -           Text "Tailscale hostname" color=#FF9AA4B0 size=13 top=14
 -           LinearLayout top=8
@@ -305,14 +276,14 @@ ScrollView
 -             LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=16,14,16,16 top=10
 -               LinearLayout
 -                 Text "" color=#FFFFFFFF size=11 bg=#00000000 stroke=#FF56D364/2
--                 Text "Tailscale & Funnel" color=#FFF1F3F5 size=14
+-                 Text "Tailscale (Tailnet only)" color=#FFF1F3F5 size=14
 -               LinearLayout top=10
 -                 LinearLayout
 -                   Text "✓" color=#FF56D364 size=12
 -                   Text "Tailscale connected" color=#FFF1F3F5 size=13
 -                 LinearLayout top=6
 -                   Spinner tint=#FF56D364
--                   Text "Opening Tailscale Funnel…" color=#FF9AA4B0 size=13
+-                   Text "Starting Tailnet-only HTTPS listener…" color=#FF9AA4B0 size=13
 -         Text "DroidPod v<version> · OAuth 2.0 (PKCE S256) · Standalone tsnet" color=#FF8B96A3 size=12 top=20
 +             Text "Pairing code" color=#FF9AA4B0 size=13
 +             Text "Copy" color=#FF6CB6FF size=13 pad=10,8,10,8 tappable

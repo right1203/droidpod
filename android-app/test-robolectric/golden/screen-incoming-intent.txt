@@ -19,10 +19,7 @@ ScrollView
       LinearLayout top=18
         LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18
           Text "Network" color=#FFF1F3F5 size=16
-          LinearLayout bg=#FF141619 stroke=#FF2A3038/1 pad=3,3,3,3 top=12
-            Text "Public Funnel" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=10,10,10,10 tappable
-            Text "Tailnet Only" color=#FF9AA4B0 size=13 plain bg=#00000000 pad=10,10,10,10 tappable
-          Text "Public Funnel: for Claude, ChatGPT, Meta Muse · Tailnet Only: private to your Tailscale devices" color=#FF9AA4B0 size=12 top=8
+          Text "Tailnet Only: reachable only by permitted devices on your Tailscale network." color=#FF9AA4B0 size=12 top=8
           View bg=#FF2A3038 top=16
           Text "Tailscale hostname" color=#FF9AA4B0 size=13 top=14
           LinearLayout top=8
@@ -80,7 +77,7 @@ ScrollView
             LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=16,14,16,16 top=10
               LinearLayout
                 Text "" color=#B3FFFFFF size=11 bg=#00000000 stroke=#FF56D364/2
-                Text "Tailscale & Funnel" color=#FFF1F3F5 size=14
+                Text "Tailscale (Tailnet only)" color=#FFF1F3F5 size=14
               LinearLayout top=10
                 LinearLayout
                   Spinner tint=#FF56D364

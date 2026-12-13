@@ -64,5 +64,4 @@ KEYSTORE_PATH=/path/to/release.keystore KEYSTORE_PASS=... KEY_ALIAS=... KEY_PASS
 pull request to `main`. [`release.yml`](../.github/workflows/release.yml) runs on `v*` tags and publishes the
 APK with `SHA256SUMS.txt`. With the repository secrets `ANDROID_KEYSTORE_B64` (the keystore, base64),
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` it ships `droidpod-<tag>.apk`
-signed with that key; without them it ships `droidpod-<tag>-debug.apk`, signed with a throwaway key that
-cannot be updated in place.
+signed with that key. The release job checks the tag, app, server and MCP contract versions and runs Go, JVM and Robolectric tests first. It refuses to publish without a release key. Preserve the same release key for upgrades; an earlier APK signed with a different key cannot be upgraded in place.

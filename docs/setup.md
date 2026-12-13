@@ -11,7 +11,7 @@ A spare phone is strongly recommended; see [Security and privacy](security.md).
 
 > **Upgrading from v0.5.0?** Install v0.6.0 or later for security fixes.
 
-Download `droidpod-<version>.apk` from [Releases](https://github.com/HyunSeob/droidpod/releases) (check it
+Download `droidpod-<version>.apk` from [Releases](https://github.com/right1203/droidpod/releases) (check it
 against `SHA256SUMS.txt`), or [build it yourself](development.md#build-from-source), and install it. Android will ask you
 to allow installs from your browser or file manager.
 
@@ -36,47 +36,22 @@ The first-run setup flow walks through five checks one step at a time and moves 
 | **Accessibility service** | Reads the screen and performs taps, typing and scrolling |
 | **Notification access** | Reads notifications and sends inline replies |
 | **Battery optimization** | Stops Android from freezing the server in the background |
-| **Tailscale & Funnel** | Puts the phone online (next step). Reads **Tailscale (Tailnet only)** in that mode |
+| **Tailscale (Tailnet only)** | Puts the phone online privately (next step) |
 
-### 4. Sign in to Tailscale and enable Funnel (once per tailnet)
+### 4. Join your tailnet and enable HTTPS
 
-Tap **Open Tailscale Login** and add the phone to your tailnet. Then, in the
-[Tailscale admin console](https://login.tailscale.com/admin):
+Tap **Open Tailscale Login** to add DroidPod’s embedded node to your tailnet. In the
+[Tailscale admin console](https://login.tailscale.com/admin), enable **DNS → MagicDNS**
+and **DNS → HTTPS Certificates**. Do not enable Funnel. Confirm your policy only permits
+the intended clients to reach the phone’s TCP port 443. Wait for **LIVE** and copy the app’s MCP URL.
 
-1. **DNS → MagicDNS:** enable it.
-2. **DNS → HTTPS Certificates:** enable them.
-3. **Access controls:** allow Funnel for the phone by adding a node attribute to the policy file:
+### 5. Pair a client from a tailnet device
 
-   ```json
-   "nodeAttrs": [
-     { "target": ["autogroup:member"], "attr": ["funnel"] }
-   ]
-   ```
-
-While something is missing the app shows **FUNNEL SETUP** with a button that opens the right page.
-When everything is in place the badge turns **LIVE** and the MCP URL appears. The first certificate can
-take a minute.
-
-Step 3 is only needed for the default **Public Funnel** mode. If the clients you use all run on devices of
-your own tailnet, switch to **Tailnet Only** instead and skip it; see
-[Network mode](#network-mode-public-funnel-or-tailnet-only).
-
-### 5. Connect a client
-
-On your computer, open [Connect your agent](https://hyunseob.github.io/droidpod/install.html#connect).
-Once Live, read **Device** and **Tailnet** under **MCP URL** on your phone. Match both names on
-the page, including suffixes like `-1`. The browser builds the URL locally. Check it against the
-phone, then choose **Copy setup prompt** for chat or **Copy URL** for connector settings.
-If your agent is on the same phone, you can copy the prompt directly from DroidPod.
-Keep the pairing code out of chat. If the client cannot register servers in chat or the button
-is unavailable, add the **MCP URL** from the app as a remote MCP server (often called a *custom connector*):
-
-- **Claude** (claude.ai, desktop, mobile): Settings → Connectors → *Add custom connector*, paste the URL.
-- **Claude Code:** `claude mcp add --transport http droidpod https://droidpod.<your-tailnet>.ts.net/mcp`
-- **ChatGPT:** enable developer mode under Settings → Apps & Connectors, then create a connector with the URL.
-- **Meta Muse and other clients:** anywhere that accepts a remote (Streamable HTTP) MCP server with OAuth.
-
-Menu names move around between app versions; look for "connector" or "remote MCP server".
+Use a local MCP client, for example one running on a Mac signed into the same tailnet.
+Check that the host part of the phone’s URL is reachable from the computer that actually
+runs the MCP connection. Add the exact `https://…ts.net/mcp` URL as a Streamable HTTP
+server. A cloud-hosted connector that cannot join or route into the tailnet will not work,
+even if the browser you use to approve consent is on the tailnet.
 
 The client opens DroidPod's consent page in your browser. Type the **6-digit pairing code** shown in the
 app and tap **Approve and connect**. No separate DroidPod account or password is needed.
@@ -102,25 +77,15 @@ to call `phone_status` and suggest three tasks. The agent can wake the display o
 devices, but you must unlock a locked phone yourself. With control access, unlock the phone and ask
 *"Open Calculator on my phone, calculate 123 × 456 and read back the result."* Expect **56,088**.
 
-## Network mode: Public Funnel or Tailnet Only
+## Tailnet Only
 
-The **Settings → Network** card in the app has a two-way switch. Both modes serve the same MCP URL with the same
-Let's Encrypt certificate, provisioned on the phone; they differ in who can open a connection to it.
-
-| | **Public Funnel** (default) | **Tailnet Only** |
-| --- | --- | --- |
-| Reachable from | The whole internet, through Tailscale Funnel | Only devices signed in to your tailnet |
-| Pick it for | Cloud-hosted clients: Claude, ChatGPT and Meta Muse connectors call the phone from their own servers | Clients that run on your own machines: Claude Code, Cursor, scripts, a home server |
-| Tailscale setup | MagicDNS, HTTPS certificates and the `funnel` node attribute | MagicDNS and HTTPS certificates. No Funnel policy needed |
-| Exposure | Hostname is public; OAuth and the pairing code are what protect it | No public listener at all. OAuth and the pairing code still apply inside the tailnet |
-
-Switching saves the choice and restarts the embedded server, which takes a few seconds; connected clients
-keep their tokens. In Tailnet Only mode DroidPod opens no Funnel listener and clears any Funnel setting left
-on its node, so the public side is closed, not merely unused. A cloud connector cannot reach a phone in
-Tailnet Only mode: it is not a device of your tailnet.
-
-The hostname still appears in public Certificate Transparency logs in both modes, because the certificate
-is a public one.
+The fork has no public listener or network-mode switch. On startup it clears any persisted
+Funnel permission before opening private HTTPS. The HTTPS hostname can still appear in public
+Certificate Transparency logs. Tailscale node authorization is independent of DroidPod OAuth:
+the default is `phone:read`, with separate consent for `phone:control`.
+Access tokens last 24 hours. A successful refresh rotates the token and starts a new 90-day
+inactivity window; there is no fixed seven-day re-pairing deadline. Revoke access from the
+phone when a client is no longer needed.
 
 ## Tested on
 

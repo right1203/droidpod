@@ -216,7 +216,7 @@ func (a *App) exchangeDevice(w http.ResponseWriter, r *http.Request, form url.Va
 		problem = "authorization_pending"
 	default:
 		delete(a.devices, key)
-		access, refresh, lifetime := a.issueTokensLocked(id, grant.scope, now, now.Add(refreshTokenTTL))
+		access, refresh, lifetime := a.issueTokensLocked(id, grant.scope, now)
 		_ = a.saveStateLocked()
 		a.mu.Unlock()
 		writeTokens(w, access, refresh, grant.scope, lifetime)

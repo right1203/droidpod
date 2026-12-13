@@ -15,7 +15,7 @@ ScrollView
           LinearLayout
             LinearLayout
               View bg=#FF56D364
-              Text "Live · Public Funnel" color=#FF56D364 size=16
+              Text "Live · Tailnet Only" color=#FF56D364 size=16
             Text "2 clients · TLS active" color=#FF9AA4B0 size=13 top=3
           Button "Pause" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 tappable
         LinearLayout bg=#FF1C2026 stroke=#FF2A3038/1 pad=18,18,18,18 top=14
@@ -73,9 +73,9 @@ ScrollView
 > tap "Copy" (2 of 2)
   clipboard: "MCP URL" = "https://droidpod.tail1234.ts.net/mcp"
 > tap "Copy setup prompt"
-  clipboard: "Agent prompt" = "Help me connect my Android phone via DroidPod at https://droidpod.tail1234.ts.net/mcp using Streamable HTTP and OAuth. If you handle OAuth directly, use RFC 8628 Device Flow when advertised. Register for urn:ietf:params:oauth:grant-type:device_code and request phone:read without a localhost callback. Show me the request code and verification link, keep tokens private and poll for approval. If you cannot add a remote MCP server, guide me through connector settings. I will enter the pairing code only on the DroidPod consent page. Once authorized, call phone_status and report any setup issues."
+  clipboard: "Agent prompt" = "Help me connect my Android phone via DroidPod at https://droidpod.tail1234.ts.net/mcp using Streamable HTTP and OAuth. The MCP client must be on my tailnet. If you handle OAuth directly, use RFC 8628 Device Flow when advertised. Register for urn:ietf:params:oauth:grant-type:device_code and request phone:read without a localhost callback. Show me the request code and verification link, keep tokens private and poll for approval. If you cannot add a remote MCP server, guide me through connector settings. I will enter the pairing code only on the DroidPod consent page. Once authorized, call phone_status and report any setup issues."
 > tap "Copy first prompt"
-  clipboard: "Agent prompt" = "Call phone_status to check my Android phone. Based on my goals, suggest three useful tasks you can do with it. Offer a Calculator demo. Wait for me to choose."
+  clipboard: "Agent prompt" = "Call phone_status to check my Android phone. Based on my goals, suggest three useful read-only tasks. A Calculator demo requires a separate phone:control grant; do not request it unless I ask."
 > tap "Share"
   opens: android.intent.action.CHOOSER android.intent.extra.INTENT={android.intent.action.SEND type=text/plain android.intent.extra.TEXT="https://droidpod.tail1234.ts.net/mcp"} android.intent.extra.TITLE="Share MCP URL"
 > tap "Revoke Claude"
@@ -96,7 +96,7 @@ ScrollView
   toast: "Revoked Claude."
   sent to tsfunnel: GET /control/status
 == Claude is gone (changes)
-                Text "Live · Public Funnel" color=#FF56D364 size=16
+                Text "Live · Tailnet Only" color=#FF56D364 size=16
 -             Text "2 clients · TLS active" color=#FF9AA4B0 size=13 top=3
 +             Text "1 client · TLS active" color=#FF9AA4B0 size=13 top=3
   ...
@@ -150,14 +150,14 @@ ScrollView
   sent to tsfunnel: POST /control/revoke_all {}
   sent to tsfunnel: GET /control/status
 == everyone revoked (changes)
-                Text "Live · Public Funnel" color=#FF56D364 size=16
+                Text "Live · Tailnet Only" color=#FF56D364 size=16
 -             Text "1 client · TLS active" color=#FF9AA4B0 size=13 top=3
 +             Text "No clients paired yet · TLS active" color=#FF9AA4B0 size=13 top=3
   ...
               View bg=#FF2A3038 top=16
 -             Text "Paste the first prompt into a paired agent to check the connection and get ideas." color=#FF9AA4B0 size=13 top=12
 -             Button "Copy first prompt" color=#FFFFFFFF size=13 highlighted bg=#FF1F7A31 pad=14,0,14,0 top=10 tappable
-+             Text "Paste the setup prompt into Muse, Grok Bot or another agent. If needed, add the MCP URL in connector settings." color=#FF9AA4B0 size=13 top=12
++             Text "Use a client on a device that can reach your tailnet. This fork does not support Public Funnel." color=#FF9AA4B0 size=13 top=12
   ...
                 Text "Connected clients" color=#FFF1F3F5 size=14
 -               Text "1 connected" color=#FF9AA4B0 size=13 top=2
@@ -182,7 +182,7 @@ ScrollView
             Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
 -           LinearLayout
 -             View bg=#FF2A3038 top=16
--             Text "Paste the setup prompt into Muse, Grok Bot or another agent. If needed, add the MCP URL in connector settings." color=#FF9AA4B0 size=13 top=12
+-             Text "Use a client on a device that can reach your tailnet. This fork does not support Public Funnel." color=#FF9AA4B0 size=13 top=12
 -             Button "Copy setup prompt" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
 > state: pairing locked for a minute
   state pairingLockedUntilElapsed: now+30000ms -> now+60000ms
@@ -211,7 +211,7 @@ ScrollView
             Text "https://droidpod.tail1234.ts.net/mcp" color=#FFF1F3F5 size=13 top=2
 +           LinearLayout
 +             View bg=#FF2A3038 top=16
-+             Text "Paste the setup prompt into Muse, Grok Bot or another agent. If needed, add the MCP URL in connector settings." color=#FF9AA4B0 size=13 top=12
++             Text "Use a client on a device that can reach your tailnet. This fork does not support Public Funnel." color=#FF9AA4B0 size=13 top=12
 +             Button "Copy setup prompt" color=#FFF1F3F5 size=13 plain bg=#FF262C34 stroke=#FF353D47/1 pad=14,0,14,0 top=10 tappable
 > tap "Protect sensitive apps"
   pref sensitive_guard: null -> false

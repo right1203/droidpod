@@ -99,26 +99,6 @@ public class BridgeService extends Service {
     }
 
     /**
-     * Switches between Public Funnel and Tailnet Only. The preference is read
-     * on every launch of tsfunnel, so the restart is what applies it.
-     */
-    public static void setNetworkMode(Context ctx, String mode) {
-        Context app = ctx.getApplicationContext();
-        String want = Prefs.MODE_TAILNET.equals(mode) ? Prefs.MODE_TAILNET : Prefs.MODE_FUNNEL;
-        if (want.equals(Prefs.networkMode(app))) return;
-        app.getSharedPreferences(Prefs.PREFS, MODE_PRIVATE).edit().putString(Prefs.KEY_NETWORK_MODE, want).commit();
-        Log.i(TAG, "network_mode=" + want);
-        BridgeService svc = instance;
-        if (svc != null) {
-            BridgeState.update(bs -> bs.funnelReady = false);
-            svc.updateStatus(Prefs.MODE_TAILNET.equals(want) ? "Switching to Tailnet Only…" : "Switching to Public Funnel…");
-            svc.supervisor.restartTsProcess();
-        } else {
-            ensureStarted(app);
-        }
-    }
-
-    /**
      * Flips the kill switch. The preference is the source of truth: it gates
      * the local RPC at once, is pushed to the running tsfunnel, and is handed
      * to every tsfunnel started later.

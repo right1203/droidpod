@@ -10,9 +10,6 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    env:
-      # Optional. Without it the release ships a debug-signed APK, named so.
-      ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
     steps:
       - uses: actions/checkout@v7
 
@@ -21,9 +18,10 @@ jobs:
           tag="${GITHUB_REF_NAME#v}"
           manifest="$(sed -n 's/.*android:versionName="\([^"]*\)".*/\1/p' android-app/AndroidManifest.xml)"
           server="$(sed -n 's/^const serverVersion = "\([^"]*\)".*/\1/p' tsfunnel/mcp.go)"
-          echo "tag=$tag manifest=$manifest server=$server"
-          if [ "$tag" != "$manifest" ] || [ "$tag" != "$server" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match versionName ($manifest) and serverVersion ($server)."
+          contract="$(jq -er '.result.serverInfo.version' contract/mcp-initialize.json)"
+          echo "tag=$tag manifest=$manifest server=$server contract=$contract"
+          if [ "$tag" != "$manifest" ] || [ "$tag" != "$server" ] || [ "$tag" != "$contract" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match versionName ($manifest) and serverVersion ($server) and MCP contract ($contract)."
             exit 1
           fi
 
@@ -50,14 +48,28 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          cache: maven
+          cache-dependency-path: android-app/test-robolectric/pom.xml
 
       - uses: android-actions/setup-android@v4
         with:
           packages: "platforms;android-36 build-tools;36.0.0"
 
-      - name: Decode the release keystore
-        if: env.ANDROID_KEYSTORE_B64 != ''
+      - name: Test app code and local link
+        run: ./android-app/test.sh
+
+      - name: Test app screens and services
+        run: ./android-app/test-robolectric.sh
+
+      - name: Require and decode the release keystore
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
         run: |
+          if [ -z "$ANDROID_KEYSTORE_B64" ]; then
+            echo "::error::Configure the reusable ANDROID_KEYSTORE_B64 release secret before creating a release."
+            exit 1
+          fi
+          umask 077
           printf '%s' "$ANDROID_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
           echo "KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
 
@@ -72,13 +84,9 @@ jobs:
         id: assets
         run: |
           mkdir dist
-          if [ -n "${KEYSTORE_PATH:-}" ]; then
-            apk="droidpod-${GITHUB_REF_NAME}.apk"
-            note="Signed with the project's release key."
-          else
-            apk="droidpod-${GITHUB_REF_NAME}-debug.apk"
-            note="**Debug-signed build.** No release keystore is configured for this repository, so this APK is signed with a throwaway key: it cannot be installed over a build signed with another key, and the next release will not install over it without uninstalling first."
-          fi
+          test -s "$KEYSTORE_PATH"
+          apk="droidpod-${GITHUB_REF_NAME}.apk"
+          note="Signed with the project's release key."
           cp android-app/build/droidpod.apk "dist/$apk"
           (cd dist && sha256sum "$apk" > SHA256SUMS.txt && cat SHA256SUMS.txt)
           {

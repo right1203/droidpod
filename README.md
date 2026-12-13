@@ -7,8 +7,8 @@
 <p align="center"><strong>Give your AI agent a real phone.</strong><br>One APK. No PC. No root.</p>
 
 <p align="center">
-  <a href="https://github.com/HyunSeob/droidpod/actions/workflows/ci.yml"><img src="https://github.com/HyunSeob/droidpod/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/HyunSeob/droidpod/releases"><img src="https://img.shields.io/github/v/release/HyunSeob/droidpod?sort=semver" alt="Release"></a>
+  <a href="https://github.com/right1203/droidpod/actions/workflows/ci.yml"><img src="https://github.com/right1203/droidpod/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/right1203/droidpod/releases"><img src="https://img.shields.io/github/v/release/right1203/droidpod?sort=semver" alt="Release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Android-9%2B%20%C2%B7%20arm64-3DDC84" alt="Android 9+ arm64">
   <img src="https://img.shields.io/badge/MCP-Streamable%20HTTP%20%2B%20OAuth%202.0-8A2BE2" alt="MCP Streamable HTTP + OAuth 2.0">
@@ -18,7 +18,7 @@ Turn a spare Android phone into a remote MCP server. Your agent can open native 
 read the screen and reply to notifications.
 
 <p align="center">
-  <a href="https://hyunseob.github.io/droidpod/install.html"><strong>Install &amp; connect</strong></a> ·
+  <a href="https://github.com/right1203/droidpod/releases"><strong>Install &amp; connect</strong></a> ·
   <a href="https://hyunseob.github.io/droidpod/?scene=apps#stage">Explore all three demos</a> ·
   <a href="#documentation">Documentation</a>
 </p>
@@ -63,19 +63,11 @@ and a client that supports remote MCP over Streamable HTTP with OAuth.
 > **Early release.** So far, device testing covers one POCO X3 Pro running Android 17.
 > Review [what an agent can access](#security-and-privacy) before pairing.
 
-<p align="center">
-  <a href="https://hyunseob.github.io/droidpod/install.html"><img src="docs/assets/install-qr.png" width="164" alt="Scan on Android to install DroidPod"></a><br>
-  <strong>Scan on Android to install</strong> · <a href="https://github.com/HyunSeob/droidpod/releases/latest">GitHub Releases</a>
-</p>
-
-1. **Install the APK.** Scan the QR code or open [Install & connect](https://hyunseob.github.io/droidpod/install.html)
-   on the phone. You can also [download the APK and checksums](https://github.com/HyunSeob/droidpod/releases/latest).
+1. **Install the APK.** Use the [right1203 fork release and checksums](https://github.com/right1203/droidpod/releases); do not use the upstream installer.
 2. **Complete the in-app checks.** Allow notifications, Accessibility and notification access,
    then exempt DroidPod from battery optimization. On Android 13+, you may need
    **App info → ⋮ → Allow restricted settings** first.
-3. **Sign in to Tailscale.** Enable MagicDNS and HTTPS certificates. For a cloud connector,
-   also enable **Public Funnel** in your tailnet policy. If the client runs inside your tailnet,
-   choose **Tailnet Only** to keep the endpoint private. Wait for **LIVE**.
+3. **Sign in to Tailscale.** Enable MagicDNS and HTTPS certificates. Wait for **LIVE**. The client must be on a permitted device in your tailnet.
 4. **Pair your agent.** Add the phone’s **MCP URL** to your client as a remote connector.
    Review the requested permissions and enter the six-digit code only on the DroidPod
    consent page at the same HTTPS host as the MCP URL. **Never paste the pairing code into chat.**
@@ -90,11 +82,7 @@ and help with blocked callbacks, see the [full setup guide](docs/setup.md).
 <details>
 <summary>Have your agent walk you through setup</summary>
 
-Paste this into a chat that can read [the agent setup guide](docs/agent-setup.md).
-
-```text
-Read https://raw.githubusercontent.com/HyunSeob/droidpod/main/docs/agent-setup.md and guide me through DroidPod setup one step at a time. I’ll enter the pairing code only on the consent page. Verify the connection with phone_status.
-```
+Share [this fork’s agent setup guide](docs/agent-setup.md) with a client that can reach your tailnet. Keep the pairing code on the phone’s consent page and verify with `phone_status`.
 
 </details>
 
@@ -105,7 +93,6 @@ Read https://raw.githubusercontent.com/HyunSeob/droidpod/main/docs/agent-setup.m
 <p align="center">
   <img src="docs/screenshots/droidpod-live.png" width="240" alt="DroidPod Home: Live status banner, Pause control, 6-digit pairing code, Device and Tailnet labels, MCP URL, prompt buttons, connected clients, Sensitive App Guard and Control indicator">
   &nbsp;&nbsp;
-  <img src="docs/screenshots/droidpod-settings.png" width="240" alt="DroidPod Settings: Public Funnel vs Tailnet Only switch, Tailscale hostname, and Notification webhook configuration">
   &nbsp;&nbsp;
   <img src="docs/screenshots/oauth-consent.png" width="240" alt="Browser OAuth consent page asking for the 6-digit pairing code">
 </p>
@@ -116,7 +103,7 @@ Read https://raw.githubusercontent.com/HyunSeob/droidpod/main/docs/agent-setup.m
 Remote MCP client
        │  HTTPS · OAuth 2.0
        ▼
-Public Funnel or Tailnet Only
+Tailscale Tailnet Only
        │
        ▼
 Android phone
@@ -137,8 +124,7 @@ and can request a screenshot when it needs visual context.
   Text in apps and notifications can also mislead an agent.
 - **Check the consent page.** Read-only access includes screens and notifications.
   Control access also allows actions such as tapping, typing and sending messages.
-- **Choose who can connect.** Public Funnel is the default and exposes the endpoint to the
-  internet. Tailnet Only limits connections to your tailnet. Both require OAuth for MCP access.
+- **Tailnet Only.** No public listener. The Tailscale policy limits network access; DroidPod OAuth separately grants read or control.
 - **Stop access from the phone.** **Pause** blocks requests across restarts.
   **Revoke All** removes paired clients and invalidates their tokens.
 - **Know the guard’s limits.** Sensitive App Guard blocks known banking, authentication

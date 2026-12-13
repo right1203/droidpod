@@ -367,11 +367,11 @@ final class MainUi {
             }
             if (clients > 0) {
                 ui.firstPrompt = "Call phone_status to check my Android phone. Based on my goals, suggest "
-                        + "three useful tasks you can do with it. Offer a Calculator demo. Wait for me to choose.";
+                        + "three useful read-only tasks. A Calculator demo requires a separate phone:control grant; do not request it unless I ask.";
             }
             ui.agentHint = clients > 0
                     ? "Paste the first prompt into a paired agent to check the connection and get ideas."
-                    : tailnetOnly ? "Use a client on your tailnet. Cloud agents need Public Funnel in Settings."
+                    : tailnetOnly ? "Use a client on a device that can reach your tailnet. This fork does not support Public Funnel."
                     : "Paste the setup prompt into Muse, Grok Bot or another agent. If needed, add the MCP URL in connector settings.";
         }
 

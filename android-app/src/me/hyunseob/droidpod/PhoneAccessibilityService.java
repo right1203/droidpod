@@ -716,12 +716,15 @@ public class PhoneAccessibilityService extends AccessibilityService {
      * own windows. The tree leaves such content out node by node; pixels
      * cannot be cut out of a picture as reliably, so the picture is not taken.
      */
-    public void guardPixels() throws BridgeException {
+    private void guardPixels() throws BridgeException {
+        // Share a budget across windows; never publish partially inspected pixels.
+        final long deadline = SystemClock.elapsedRealtime() + 1500;
         List<AccessibilityWindowInfo> ws = windowsSafe();
         String blocked = sensitiveOnScreen(ws);
         if (blocked != null) throw BridgeException.blockedApp(blocked);
         if (!guardOn) return;
-        final long screenArea = (long) screenSize()[0] * screenSize()[1];
+        final int[] size = screenSize();
+        final long screenArea = (long) size[0] * size[1];
         final Map<String, String> names = protectedAppNames();
         final boolean texts = !hiddenTexts.isEmpty();
         if (!texts && names.isEmpty()) return;
@@ -734,10 +737,11 @@ public class PhoneAccessibilityService extends AccessibilityService {
             try {
                 root = w.getRoot();
             } catch (Exception e) {
-                continue;
+                root = null;
             }
+            if (root == null) throw screenshotInspectionIncomplete();
             final String[] found = new String[2];
-            walk(root, n -> {
+            boolean complete = walkUntil(root, n -> {
                 String text = isPasswordNode(n) ? "" : str(n.getText());
                 String desc = str(n.getContentDescription());
                 if (systemUi && (isProtectedText(n, text) || isProtectedText(n, desc))) {
@@ -759,14 +763,19 @@ public class PhoneAccessibilityService extends AccessibilityService {
                     }
                 }
                 return true;
-            });
+            }, deadline, SystemClock::elapsedRealtime);
             if ("blocked_notification".equals(found[0])) {
                 throw BridgeException.guarded("blocked_notification",
                         "A notification from an app protected by Sensitive App Guard is on screen,"
                                 + " so the screen is not captured.");
             }
             if (found[0] != null) throw BridgeException.blockedApp(found[1]);
+            if (!complete) throw screenshotInspectionIncomplete();
         }
+    }
+
+    private static BridgeException screenshotInspectionIncomplete() {
+        return BridgeException.notSent("screen_changed", "Cannot safely inspect every visible window. Use the accessibility tree or try again.");
     }
 
     /** What the user is looking at, reduced to what tells two screens apart. */
@@ -1118,20 +1127,28 @@ public class PhoneAccessibilityService extends AccessibilityService {
 
     /** Document-order walk over the visible nodes under root. */
     private static void walk(AccessibilityNodeInfo root, Visitor v) {
-        if (root == null) return;
+        walkUntil(root, v, now() + CAPTURE_BUDGET_MS, PhoneAccessibilityService::now);
+    }
+
+    // A visitor may deliberately stop early; false means the traversal ran
+    // out of budget before it could reach all visible nodes.
+    private static boolean walkUntil(AccessibilityNodeInfo root, Visitor v, long deadline,
+            java.util.function.LongSupplier clock) {
+        if (root == null) return true;
         ArrayDeque<AccessibilityNodeInfo> stack = new ArrayDeque<>();
         stack.push(root);
         int visited = 0;
-        long deadline = now() + CAPTURE_BUDGET_MS;
-        while (!stack.isEmpty() && visited < MAX_VISIT && now() < deadline) {
+        while (!stack.isEmpty() && visited < MAX_VISIT && clock.getAsLong() < deadline) {
             AccessibilityNodeInfo n = stack.pop();
             visited++;
-            if (!v.visit(n)) return;
+            if (!v.visit(n)) return true;
             for (int i = n.getChildCount() - 1; i >= 0; i--) {
+                if (clock.getAsLong() >= deadline) return false;
                 AccessibilityNodeInfo c = n.getChild(i);
                 if (c != null && c.isVisibleToUser() && !isProtectedNode(c)) stack.push(c);
             }
         }
+        return stack.isEmpty();
     }
 
     /** Text and description a node shows, minus placeholders and passwords. */
@@ -1356,6 +1373,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if (ov != null) ov.suppressForScreenshot(true);
         try {
             final String before = guardedScreenshotLayout();
+            final long captureStarted = SystemClock.elapsedRealtime();
             // Copying, scaling and compressing a full-screen bitmap takes long
             // enough to stall the main thread, which also delivers this
             // service's accessibility events; the callback runs elsewhere.
@@ -1426,7 +1444,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
                     || !before.equals(guardedScreenshotLayout())) {
                 throw BridgeException.notSent("screen_changed", "The screen changed during capture; no image was returned.");
             }
-            ScreenshotBinding shot = new ScreenshotBinding(before, now(), size[0], size[1],
+            ScreenshotBinding shot = new ScreenshotBinding(before, captureStarted, size[0], size[1],
                     out.getInt("image_width"), out.getInt("image_height"));
             out.put("screenshot_id", shot.id);
             lastShot = shot;
@@ -1462,7 +1480,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             if ("screenshot".equals(p.optString("coord_space", "screen"))) {
                 shot = lastShot;
                 if (shot == null || !shot.matches(p.optString("screenshot_id"), guardedScreenshotLayout(),
-                        now(), size[0], size[1])) {
+                        SystemClock.elapsedRealtime(), size[0], size[1])) {
                     throw BridgeException.notSent("screen_changed", "Take a fresh screenshot and pass its screenshot_id.");
                 }
                 if (!shot.contains(x, y)) {
@@ -1485,7 +1503,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             int[] latest = screenSize();
             if (size[0] != latest[0] || size[1] != latest[1] || (shot != null &&
                     (lastShot != shot || !shot.matches(p.optString("screenshot_id"), guardedScreenshotLayout(),
-                            now(), latest[0], latest[1])))) {
+                            SystemClock.elapsedRealtime(), latest[0], latest[1])))) {
                 throw BridgeException.notSent("screen_changed", "The screen changed before input; take a fresh screenshot.");
             }
             cursorPress(tx, ty, longClick ? LONG_PRESS_MS : TAP_MS);
