@@ -78,7 +78,7 @@ final class SensitiveApps {
         "com.binance.dev",
         // Korean exchanges
         "com.dunamu.exchange", // 업비트
-        "com.btckorea.bithumb", // 빗섬
+        "com.btckorea.bithumb", // 빗썸
         "coinone.co.kr.official", // 코인원
         "kr.co.gopax", // 고팍스 (left Play Store; legacy installs)
         // Korean card issuers
